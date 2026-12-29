@@ -17,29 +17,28 @@ type Task = {
   minutes: number
   station: Point
   crew: Role[]
-  requirement: string
 }
 
 export const tasks: Record<Job, Task> = {
   checkIn: {
     name: 'Check in passengers', minutes: 32, station: { x: 207, y: 292 },
-    crew: ['founder'], requirement: 'Founder only',
+    crew: ['founder'],
   },
   inspection: {
     name: 'Preflight check', minutes: 40, station: { x: 444, y: 425 },
-    crew: ['pilot'], requirement: 'Pilot only',
+    crew: ['pilot'],
   },
   baggage: {
     name: 'Load baggage', minutes: 30, station: { x: 652, y: 419 },
-    crew: ['ramp', 'founder'], requirement: 'Ground crew or founder',
+    crew: ['ramp', 'founder'],
   },
   fuel: {
     name: 'Refuel aircraft', minutes: 27, station: { x: 589, y: 434 },
-    crew: ['ramp', 'founder'], requirement: 'Ground crew or founder',
+    crew: ['ramp', 'founder'],
   },
   boarding: {
     name: 'Board passengers', minutes: 18, station: { x: 267, y: 347 },
-    crew: ['founder', 'pilot'], requirement: 'Founder or pilot',
+    crew: ['founder', 'pilot'],
   },
 }
 

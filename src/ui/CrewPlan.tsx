@@ -1,13 +1,48 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   clockText, departure, jobs, locked, roles, staff, tasks,
   type Job, type Role, type Shift, type Snapshot,
 } from '../simulation/shift'
-import { giveOrder, Glyph, orderDetail, orderLabel, shortNames } from './FlightPanel'
+import { Glyph, shortNames } from './Job'
 import ui from './Airfield.module.css'
 import styles from './CrewPlan.module.css'
 
-export function CrewPlan({ shift, state, portraits, close }: {
+function orderLabel(state: Snapshot, role: Role, job: Job) {
+  const { owner, queuedBy } = state.work[job]
+  if (owner === role) return 'Unassign'
+  if (queuedBy === role) return 'Remove'
+  if (owner) return 'Take over'
+  if (queuedBy) return 'Move here'
+  return state.assigned[role] || locked(job, state.work) ? 'Queue' : 'Assign'
+}
+
+function orderDetail(state: Snapshot, role: Role, job: Job) {
+  const current = state.assigned[role]
+  if (state.work[job].owner) return current ? 'Resume ' + shortNames[current] + ' after' : 'Start now'
+  if (locked(job, state.work)) return 'After all prep'
+  const previous = state.queues[role].filter(id => id !== 'boarding').at(-1) ?? current
+  return previous ? 'After ' + shortNames[previous] : 'Start now'
+}
+
+function giveOrder(shift: Shift, role: Role, job: Job) {
+  const { owner, queuedBy } = shift.getSnapshot().work[job]
+  if (owner === role) shift.release(role)
+  else if (queuedBy === role) shift.cancel(job)
+  else if (owner) shift.assign(role, job)
+  else shift.enqueue(role, job)
+}
+
+function progress(job: Job, fraction: number) {
+  if (job === 'checkIn' || job === 'boarding') return Math.floor(fraction * 6) + '/6 passengers'
+  if (job === 'baggage') return Math.floor(fraction * 3) + '/3 bags'
+  return Math.floor(fraction * 100) + '%'
+}
+
+export function CrewPlan({ shift, state, portraits, selectedRole, selectedJob, focusRole, restart, close }: {
+  selectedRole?: Role
+  selectedJob?: Job
+  focusRole: (role: Role) => void
+  restart: () => void
   shift: Shift
   state: Snapshot
   portraits: Record<Role, string>
@@ -15,6 +50,13 @@ export function CrewPlan({ shift, state, portraits, close }: {
 }) {
   const board = useRef<HTMLTableElement>(null)
   const { work, assigned, queues, elapsed } = state
+  useEffect(() => {
+    const target = selectedJob
+      ? board.current?.querySelector('[data-job="' + selectedJob + '"]')
+      : selectedRole ? board.current?.querySelector('th[aria-current="true"]') : null
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [selectedRole, selectedJob])
+
   const open = jobs.filter(job => !work[job].owner && !work[job].queuedBy && work[job].status !== 'done')
   const forecast = shift.forecast()
   const ready = forecast.boarding?.end
@@ -56,9 +98,9 @@ export function CrewPlan({ shift, state, portraits, close }: {
             {roles.map(role => {
               const current = assigned[role]
               const plan = current ? [current, ...queues[role]] : queues[role]
-              const status = current ? work[current].status === 'walking' ? 'Walking' : 'On duty'
+              const status = current ? work[current].status === 'walking' ? 'Walking' : progress(current, work[current].progress)
                 : plan.length ? 'Waiting' : 'Available'
-              return <div key={role} role="group" aria-label={staff[role].name + ' plan'} className={styles.lane}>
+              return <div key={role} role="group" aria-label={staff[role].name + ' plan'} className={styles.lane} data-selected={selectedRole === role}>
                 <div className={styles.person}>
                   <img src={portraits[role]} alt="" className={ui.face} data-role={role} />
                   <span>{staff[role].name}<small>{status}</small></span>
@@ -103,11 +145,12 @@ export function CrewPlan({ shift, state, portraits, close }: {
               <thead>
                 <tr>
                   <th scope="col">Jobs</th>
-                  {roles.map(role => <th key={role} scope="col">
-                    <span className={styles.role}>
+                  {roles.map(role => <th key={role} scope="col" aria-current={selectedRole === role}>
+                    <button className={styles.role} aria-pressed={selectedRole === role}
+                      title={'Highlight ' + staff[role].name} onClick={() => focusRole(role)}>
                       <img src={portraits[role]} alt="" className={ui.face} data-role={role} />
                       {staff[role].name}
-                    </span>
+                    </button>
                   </th>)}
                 </tr>
               </thead>
@@ -115,7 +158,7 @@ export function CrewPlan({ shift, state, portraits, close }: {
                 {jobs.map(job => {
                   const { owner, queuedBy, status, remaining } = work[job]
                   const done = status === 'done'
-                  return <tr key={job} data-job={job} data-complete={done}>
+                  return <tr key={job} data-job={job} data-complete={done} aria-current={selectedJob === job}>
                     <th scope="row">
                       <span className={styles.task}>
                         <Glyph icon={done ? 'done' : job} />
@@ -124,15 +167,16 @@ export function CrewPlan({ shift, state, portraits, close }: {
                       </span>
                     </th>
                     {roles.map(role => {
+                      const selected = role === selectedRole
                       if (!tasks[job].crew.includes(role)) {
-                        return <td key={role} className={styles.unavailable} aria-label="Not qualified">—</td>
+                        return <td key={role} data-selected={selected} className={styles.unavailable} aria-label="Not qualified">—</td>
                       }
-                      if (done) return <td key={role} className={styles.finished}>Done</td>
+                      if (done) return <td key={role} data-selected={selected} className={styles.finished}>Done</td>
                       const here = role === owner || role === queuedBy
                       const action = orderLabel(state, role, job)
                       const label = action + ' · ' + shortNames[job] + ' · ' + staff[role].name
                       const hint = here ? label : label + ' · ' + orderDetail(state, role, job)
-                      return <td key={role}>
+                      return <td key={role} data-selected={selected}>
                         <button aria-pressed={here}
                           data-state={role === owner ? 'current' : role === queuedBy ? 'queued' : ''}
                           aria-label={label} title={hint} onClick={() => giveOrder(shift, role, job)}>
@@ -147,6 +191,7 @@ export function CrewPlan({ shift, state, portraits, close }: {
             <div className={styles.key}>
               <small>— Not qualified</small>
               {locked('boarding', work) && <small>Boarding waits for prep</small>}
+              <button className={styles.restart} onClick={restart} aria-label="Restart morning">Restart<span> morning</span></button>
             </div>
           </div>
         </div>

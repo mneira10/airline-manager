@@ -161,7 +161,7 @@
 .face[data-role=pilot] { background: #94c6e4 }
 .face[data-role=ramp] { background: #f3bd60 }
 .roster button:enabled:hover, .airfield .flight:hover { background: #275267 }
-.roster button[aria-expanded=true], .airfield .flight[aria-expanded=true] {
+.roster button[aria-pressed=true], .airfield .flight[aria-expanded=true] {
   border-color: var(--gold);
   outline: 2px solid var(--ink);
 }
@@ -202,26 +202,7 @@
   border: 2px solid var(--ink); border-radius: 4px; background: #285261;
 }
 .panel .close:hover { color: var(--gold) }
-.rows .row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 55px;
-  padding: 8px 13px;
-  gap: 10px;
-  font: 700 18px/1.15 'Pixelify Sans', monospace;
-  border-bottom: 2px solid #dfcda8;
-}
-.row svg { color: #267275; flex-shrink: 0 }
-.row small { color: #425769; margin-top: 3px; font-size: 11px }
-.row b { margin-left: auto; color: #1c585d; white-space: nowrap }
-.row:disabled { background: #f2e5c9; color: #746449 }
-.row:disabled svg, .row:disabled b { color: #746449 }
-.row[data-state=complete] { background: #d3e8c7; color: #225542 }
-.row[data-state=complete] svg { color: #227348 }
-.row[data-state=current] { background: #ffe094 }
-.row:enabled:hover { background: #ffdd8a }
-.row:focus-visible, .link:focus-visible, .primary:focus-visible { outline: 3px solid #1e8485; outline-offset: -4px }
+.link:focus-visible, .primary:focus-visible { outline: 3px solid #1e8485; outline-offset: -4px }
 .panel .link {
   font: var(--mono);
   width: 100%;
@@ -301,11 +282,8 @@
   .camera button { width: 37px; height: 38px }
   .panel { top: var(--top); bottom: auto; max-height: calc(100% - var(--top) - var(--bottom) - 58px) }
   .panel header { padding-block: 5px }
-  .rows .row { min-height: 45px; padding-block: 6px }
 }
 
-.row[data-state=queued] { background: #cce6e6 }
-.row[data-state=queued]:hover { background: #a8d8da }
 .airfield .planToggle {
   position: absolute;
   left: var(--left);
@@ -333,21 +311,4 @@
 }
 @media (max-height: 560px) and (min-width: 500px) {
   .airfield .planToggle { bottom: calc(var(--bottom) + 58px); font-size: 15px; height: 38px }
-}
-
-.rows .row[aria-expanded] { gap: 7px; padding-inline: 10px }
-.rows .row[aria-expanded=true] { background: #ffe094 }
-.disclosure { font: 700 19px/1 monospace; color: #1c585d }
-.choices { background: #fcf6e4; border-left: 5px solid #dbac51 }
-.choices .row { font-size: 16px; min-height: 49px; padding: 6px 12px }
-.choices .face { width: 34px; height: 34px }
-.choices [data-here=true] b { color: #923d34 }
-.panel { scroll-padding-top: 70px }
-@media (max-height: 700px) {
-  .panel { scroll-padding-top: 57px }
-  .panel header { padding-block: 5px }
-  .panel h2 { font-size: 20px }
-  .rows .row { min-height: 46px; padding-block: 4px }
-  .choices .row { min-height: 43px; padding-block: 3px }
-  .panel .link { padding-block: 9px }
 }

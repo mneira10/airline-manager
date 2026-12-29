@@ -10,15 +10,17 @@ Caravan and a small team in Armenia, Colombia.
 ## Morning in Armenia
 
 Get six passengers aboard AF001 for the 08:00 to Medellín. Start at 06:00
-and choose a crew member or open the flight checklist by selecting the Caravan.
-You can also select the check-in window, baggage cart or active fuel cart.
-Boarding starts after check-in, preflight, loading and refueling.
-The shift ends when the Caravan is ready, even if you run late.
+and finish when the Caravan is ready, even if you run late.
 
-Open **Crew plan** above the portraits. Each job has a row and each crew
-member has a column. Select **Assign** to start a job or **Queue** to add it
-after the person's current work. A dash means that person cannot do the job.
-Boarding waits for all four other jobs to finish.
+**Crew plan** is where you manage the whole shift. Open it above the
+portraits, from the flight card or by selecting the Caravan. Select a person
+on the apron or their portrait to highlight their schedule and column.
+The check-in window, baggage cart and active fuel cart highlight their job
+rows. You can still assign anyone on the team.
+
+Select **Assign** to start a job or **Queue** to add it after the person's
+current work. A dash means that person cannot do the job. Boarding waits for
+check-in, preflight, loading and refueling.
 
 The timeline shows who works in parallel. Use the up arrow beside a queued
 job to move it earlier. Select **Move here** or **Take over** to change who

@@ -12,10 +12,9 @@
   --pad: 16px;
   width: min(786px, 100%);
   max-height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scroll-padding-top: 70px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 3px solid var(--ink);
   border-radius: 8px;
   color: var(--ink);
@@ -29,10 +28,13 @@
 .plan [data-job=fuel] { --accent: #d37b14 }
 .plan [data-job=baggage] { --accent: #c6505c }
 .plan [data-job=boarding] { --accent: #8754af }
+.body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .plan header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -120,14 +122,32 @@
 .board th:first-child { width: 29%; text-align: left; padding-left: 0 }
 .board tbody th, .board td { border-top: 1px solid #d8c9a6 }
 .role, .task, .key { display: flex; align-items: center; gap: 8px }
-.role { justify-content: center }
+.board .role {
+  justify-content: center;
+  width: 100%;
+  min-height: 30px;
+  border-radius: 4px;
+  font-size: inherit;
+  text-align: center;
+}
+.board .role:hover { background: #ffe6a0 }
+.board th[aria-current=true], .board .role[aria-pressed=true] { color: #fff1d1; background: var(--roof) }
+.board td[data-selected=true] { background: #ffe2a0 }
+.board tr[aria-current=true], .board tr[aria-current=true]:hover { background: #ffdd87 }
+.board tr[aria-current=true] th { box-shadow: inset 4px 0 var(--accent); padding-left: 7px }
+.lane[data-selected=true] {
+  margin-inline: calc(-1 * var(--pad));
+  padding-inline: var(--pad);
+  background: #ffe2a0;
+  box-shadow: inset 5px 0 #dd9026;
+}
 .role img { width: 28px; height: 28px }
 .task svg { width: 19px; height: 19px; color: var(--accent); flex-shrink: 0 }
 .task small { margin-left: auto; margin-right: 9px; white-space: nowrap }
 .unavailable { color: #9f8f70; font: var(--mono) }
 .finished { color: #326657; font: var(--mono) }
 .board tr[data-complete=true] .task, .board tr[data-complete=true] svg { color: #326657 }
-.board button {
+.board td button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -141,14 +161,23 @@
   border-radius: 5px;
   box-shadow: inset 0 -3px #1027341f;
 }
-.board button[data-state=current] { color: #fff6dc; background: #1b6460; border-color: #103f42 }
-.board button[data-state=queued] { color: #593d17; background: #ffdd87; border-color: #75542e }
-.board button span { font: 700 15px monospace }
-.board button:hover { background: #ffcb5d; color: var(--ink); border-color: var(--ink) }
-.board button[aria-pressed=true]:hover { background: #ffcbb1; color: #732d25 }
-.board button:focus { outline: 2px solid var(--ink); outline-offset: 1px }
+.board td button[data-state=current] { color: #fff6dc; background: #1b6460; border-color: #103f42 }
+.board td button[data-state=queued] { color: #593d17; background: #ffdd87; border-color: #75542e }
+.board td button span { font: 700 15px monospace }
+.board td button:hover { background: #ffcb5d; color: var(--ink); border-color: var(--ink) }
+.board td button[aria-pressed=true]:hover { background: #ffcbb1; color: #732d25 }
+.board td button:focus { outline: 2px solid var(--ink); outline-offset: 1px }
 .board tr:focus-within, .board tbody tr:hover { background: #fff1d1 }
-.key { justify-content: space-between; margin-top: 5px }
+.key { justify-content: space-between; margin-top: 3px }
+.key .restart {
+  font: var(--mono);
+  font-size: 11px;
+  color: #1c585d;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 5px 1px;
+}
+.key .restart:hover { color: #913b24 }
 @media (max-height: 825px) {
   .frame { inset-block-end: var(--bottom) }
 }
@@ -156,11 +185,18 @@
   .frame { inset-block: var(--top) calc(var(--bottom) + 76px) }
   .plan { width: min(786px, 100% - 492px) }
 }
+@media (min-width: 681px) and (max-width: 1239px) and (min-height: 561px) and (max-height: 745px) {
+  .plan header { padding-block: 5px }
+  .lane { padding-block: 4px 3px }
+  .steps { min-height: 34px; margin-top: 2px }
+  .board thead th, .board tbody th, .board td { padding-block: 2px }
+  .board td button { min-height: 32px }
+}
 @media (max-width: 760px) {
   .plan { font-size: 15px; --pad: 10px; --names: 116px }
   .person img { display: none }
   .role img { width: 23px; height: 23px }
-  .board button { font-size: 14px }
+  .board td button { font-size: 14px }
   .task { gap: 4px }
   .task small { margin-right: 0 }
 }
@@ -178,7 +214,7 @@
   .earlier span { display: none }
   .board th, .board td { padding: 2px }
   .board th:first-child { width: 27% }
-  .board button { min-height: 38px; gap: 3px }
+  .board td button { min-height: 38px; gap: 3px }
   .role { gap: 4px }
   .role img { display: none }
   .task { display: block }
@@ -186,21 +222,24 @@
   .task span::before { content: ''; display: inline-block; background: var(--accent); width: 7px; height: 7px; margin-right: 4px }
   .task small { margin-left: 11px }
   .key { gap: 2px }
+  .key .restart span { display: none }
+  .board .role { min-height: 26px }
+  .board tr[aria-current=true] th { padding-left: 4px; box-shadow: inset 2px 0 var(--accent) }
 }
 @media (max-width: 389px) {
   .plan { font-size: 13px; --pad: 6px; --names: 85px }
-  .board button { font-size: 13px; gap: 2px }
+  .board td button { font-size: clamp(12px, 3.6vw, 13px); line-height: 1.1; gap: 2px }
   .steps .job { font-size: 13px }
   .steps .earlier { width: 26px; padding: 0 }
   .step, .steps { gap: 2px }
-  .key small { font-size: 9px }
+  .key small, .key .restart { font-size: 9px }
 }
 @media (max-width: 680px) and (max-height: 700px) {
   .plan header { padding-block: 4px }
   .board thead th { padding-block: 3px }
   .lane { padding-block: 4px 2px }
   .steps { min-height: 32px; margin-top: 2px }
-  .board button { min-height: 36px }
+  .board td button { min-height: 36px }
 }
 @media (min-width: 500px) and (max-height: 560px) {
   .frame { inset-block-start: calc(var(--top) + 58px) }
@@ -213,8 +252,8 @@
   .lane { padding-block: 5px }
   .steps .job { font-size: 14px }
   .board th, .board td { padding: 2px }
-  .board button { min-height: 33px; font-size: 14px }
-  .key small { font-size: 9px }
+  .board td button { min-height: 33px; font-size: 14px }
+  .key small, .key .restart { font-size: 9px }
 }
 @media (max-height: 560px) and (min-width: 760px) {
   .body { display: grid; grid-template-columns: 48% 52% }
@@ -222,7 +261,8 @@
   .task { display: block }
   .task svg { display: none }
   .task small { margin: 0; font-size: 10px }
-  .board thead th { padding-block: 3px }
-  .lane { padding: 8px 0 }
+  .board thead th { padding-block: 2px }
+  .board .role { min-height: 21px }
+  .lane { padding: 6px 0 }
   .role { line-height: 1.05 }
 }

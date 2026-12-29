@@ -22,7 +22,7 @@ This is a living design document. Update the plan as we see what actually works 
 
 ### Current review · [The morning shift](https://airline-manager-ruby.vercel.app/play)
 
-**Can you tell what is holding up the 08:00 to Medellín?** Start at 06:00 with six passengers booked on AF001. Pick a person on the apron or in the crew bar to see their jobs. Select the aircraft or the flight card for the full checklist. The check-in window, luggage cart and active fuel cart open the corresponding assignment directly.
+**Can you tell what is holding up the 08:00 to Medellín?** Start at 06:00 with six passengers booked on AF001. Crew plan is the single place to assign jobs. Open it from the crew bar, the flight card or the aircraft. Selecting a person on the apron or a portrait highlights that person's schedule and column. The check-in window, luggage cart and active fuel cart highlight their job rows.
 
 The following timings and qualifications are playtest settings. The three people work in parallel. Each needs time to walk to the next station, and switching people preserves the work already done.
 
@@ -36,7 +36,7 @@ The following timings and qualifications are playtest settings. The three people
 
 **Crew plan.** The first playtest exposed a missing decision. The player could decide to refuel after baggage but had to watch the clock to give the order. Now the player can give both orders at once. The board above the crew portraits shows all three schedules on a common time scale. The assignment grid below the timeline shows every job and all three people. A button means that person can do the job. A dash marks a role that cannot. Assignments, handoffs and cancellations happen directly in the grid. The up arrow on a queued job moves it earlier. The clock keeps its current speed while planning. Pause to think.
 
-**Who can do what?** In playtesting, picking a job to discover eligible people made players go back and forth between screens. Keep all choices visible in Crew plan. When a player selects an individual, show only the work they can do. In Flight prep, expand a job in place to reveal its eligible crew. Keep the rest of the checklist available.
+**Who can do what?** The individual crew menus and flight checklist duplicated the planner. Consolidate all orders in the same grid and keep every role visible while the player compares qualifications. Selecting a column heading switches the highlight. The timeline shows passenger and bag counts during service and progress percentages for preflight and refueling. Restarting the morning requires confirmation. Canceling restores the current plan.
 
 Each person starts the next job automatically and walks straight to its station. The schedule accounts for travel, partial progress and waiting for others. Boarding always stays last, even when assigned first. Once every remaining job has an owner, the board can forecast when the plane will be ready. Select a planned job to change its place, move it to someone else or remove it. Moving a job ahead of active work preserves the unfinished job. Taking over an active job starts it immediately and puts any interrupted work next in line.
 

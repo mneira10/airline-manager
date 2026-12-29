@@ -109,10 +109,10 @@ export async function mountAirfield(
     const { x, y } = point
     const { work } = shift.getSnapshot()
     if (x > 137 && x < 258 && y > 180 && y < 277) {
-      return work.checkIn.status === 'done' ? 'aircraft' : { job: 'checkIn' }
+      return { job: 'checkIn' }
     }
     if (x > 670 && x < 754 && y > 380 && y < 434) {
-      return work.baggage.status === 'done' ? 'aircraft' : { job: 'baggage' }
+      return { job: 'baggage' }
     }
     if (x > 480 && x < 564 && y > 396 && y < 452 && work.fuel.status === 'working') return { job: 'fuel' }
     const body = x > 325 && x < 809 && Math.abs(y - (461 - 0.35 * x)) < 58
