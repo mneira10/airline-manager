@@ -1,4 +1,4 @@
-import { route, type Point } from './routes'
+import { route, walkable, type Point } from './routes'
 
 export const roles = ['founder', 'pilot', 'ramp'] as const
 export type Role = typeof roles[number]
@@ -74,6 +74,25 @@ export type Snapshot = {
 
 export type Forecast = Partial<Record<Job, { start: number; end: number }>>
 
+type SavedWorker = Omit<Worker, 'walk'> & { walk: { start: number; from: Point } | null }
+export type ShiftSave = Pick<Snapshot, 'elapsed' | 'paused' | 'done' | 'speed'> & {
+  version: 1
+  remaining: Record<Job, number>
+  workers: Record<Role, SavedWorker>
+}
+
+function valid(condition: unknown): asserts condition {
+  if (!condition) throw new Error('Invalid or incompatible shift save')
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function within(value: unknown, max: number): value is number {
+  return typeof value === 'number' && value >= 0 && value <= max
+}
+
 export function locked(job: Job, work: Snapshot['work']) {
   return job === 'boarding' && jobs.some(id => id !== job && work[id].status !== 'done')
 }
@@ -111,6 +130,78 @@ export class Shift {
   constructor(paused = false) {
     this.paused = paused
     this.snapshot = this.read()
+  }
+
+  // The UI snapshot is throttled. Save the live clock and remaining work,
+  // plus the original start of each walk so its bends and duration survive.
+  save(): ShiftSave {
+    const workers = {} as ShiftSave['workers']
+    for (const role of roles) {
+      const { job, queue, idleSince, walk } = this.workers[role]
+      workers[role] = { job, queue: queue.slice(), idleSince, walk: null }
+      if (walk) {
+        const { x, y } = walk.path.at(0)
+        workers[role].walk = { start: walk.start, from: { x, y } }
+      }
+    }
+    return {
+      version: 1, elapsed: this.elapsed, paused: this.paused, done: this.done,
+      speed: this.speed, remaining: { ...this.remaining }, workers,
+    }
+  }
+
+  static restore(data: unknown): Shift {
+    valid(record(data) && data.version === 1 && within(data.elapsed, Number.MAX_SAFE_INTEGER))
+    valid(typeof data.paused === 'boolean' && typeof data.done === 'boolean')
+    valid(data.speed === 1 || data.speed === 3 || data.speed === 8)
+    valid(record(data.remaining) && record(data.workers))
+    const shift = new Shift(data.paused)
+    shift.elapsed = data.elapsed
+    shift.speed = data.speed
+    shift.done = data.done
+    for (const job of jobs) {
+      const left = data.remaining[job]
+      valid(within(left, shift.remaining[job]))
+      shift.remaining[job] = left
+    }
+    valid(shift.done === (shift.remaining.boarding === 0) && (!shift.done || shift.paused))
+    valid(shift.remaining.boarding === tasks.boarding.minutes * 60 || shift.canStart('boarding'))
+
+    // Each job can appear just once across all active and future assignments.
+    const reserved = new Set<Job>()
+    for (const role of roles) {
+      const worker = data.workers[role]
+      valid(record(worker) && Array.isArray(worker.queue) && worker.queue.length <= jobs.length)
+      const reserve = (value: unknown) => {
+        const id = jobs.find(job => job === value)
+        valid(id && !reserved.has(id) && tasks[id].crew.includes(role) && shift.remaining[id] > 0)
+        reserved.add(id)
+        return id
+      }
+      const job = worker.job === null ? null : reserve(worker.job)
+      const queue: Job[] = []
+      for (const id of worker.queue) {
+        valid(queue.at(-1) !== 'boarding')
+        queue.push(reserve(id))
+      }
+      valid(!job || shift.canStart(job))
+      valid(job || !queue.length || !shift.canStart(queue[0]))
+
+      const { idleSince, walk } = worker
+      if (walk === null) {
+        valid(within(idleSince, shift.elapsed))
+        shift.workers[role] = { job, queue, idleSince, walk: null }
+      } else {
+        valid(record(walk) && within(walk.start, shift.elapsed) && record(walk.from))
+        const { x, y } = walk.from
+        valid(typeof x === 'number' && typeof y === 'number' && walkable({ x, y }))
+        const path = route({ x, y }, job ? tasks[job].station : staff[role])
+        valid(idleSince === walk.start + path.duration && idleSince > shift.elapsed)
+        shift.workers[role] = { job, queue, idleSince, walk: { path, start: walk.start } }
+      }
+    }
+    shift.snapshot = shift.read()
+    return shift
   }
 
   private freshWork() {

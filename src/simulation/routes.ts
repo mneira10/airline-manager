@@ -15,6 +15,12 @@ function approach(point: Point) {
   return lanes.find(([left, right]) => point.x >= left && point.x <= right)
 }
 
+// An interrupted walk can restart anywhere in a lane or on the front walkway.
+export function walkable(point: Point) {
+  if (point.y === walkway) return point.x >= lanes[0][0] && point.x <= lanes[lanes.length - 1][1]
+  return point.y >= 0 && point.y < walkway && !!approach(point)
+}
+
 // Enter the walkway on the side closest to the destination. A reassigned
 // walker already on it can simply turn around, even between two approaches.
 function entrance(point: Point, toward: Point) {

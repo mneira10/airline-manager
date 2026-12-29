@@ -38,7 +38,8 @@ function progress(job: Job, fraction: number) {
   return Math.floor(fraction * 100) + '%'
 }
 
-export function CrewPlan({ shift, state, portraits, selectedRole, selectedJob, focusRole, restart, close }: {
+export function CrewPlan({ destination, shift, state, portraits, selectedRole, selectedJob, focusRole, restart, close }: {
+  destination: string
   selectedRole?: Role
   selectedJob?: Job
   focusRole: (role: Role) => void
@@ -79,7 +80,7 @@ export function CrewPlan({ shift, state, portraits, selectedRole, selectedJob, f
       <section className={styles.plan} aria-label="Crew plan">
         <header>
           <div>
-            <small>AF001 · MEDELLÍN 08:00</small>
+            <small>AF001 · {destination.toUpperCase()} 08:00</small>
             <h2>Crew plan</h2>
           </div>
           <div className={styles.estimate} data-late={ready && ready >= departure + 60}>

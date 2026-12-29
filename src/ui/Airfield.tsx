@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Shift, clockText, departure, jobs, roles, staff, type Job, type Role } from '../simulation/shift'
+import { clockText, departure, jobs, roles, staff, type Job, type Role } from '../simulation/shift'
+import { airframes, cities, signed, tails } from '../data/network'
+import type { Company } from '../persistence/company'
+import type { Airline, Operations } from '../simulation/airline'
+import { flightStatus } from '../simulation/network'
+import { NetworkDesk, type Tab } from './NetworkDesk'
 import { duty, Glyph } from './Job'
 import { ShiftResult } from './ShiftResult'
 import { CrewPlan } from './CrewPlan'
@@ -44,27 +49,46 @@ function Tool({ name, icon, action, disabled }: {
   )
 }
 
+function TimeControls({ airline, day }: { airline: Airline; day: Operations }) {
+  const { paused, speed, ready, finished } = day
+  return <div className={styles.speed}>
+    <Tool name={paused ? 'Resume simulation' : 'Pause simulation'} icon={paused ? 'play' : 'pause'}
+      action={() => airline.setPaused(!paused)} disabled={ready || finished} />
+    {([1, 3, 8] as const).map(value =>
+      <button type="button" key={value} aria-pressed={value === speed} disabled={ready || finished}
+        onClick={() => airline.setSpeed(value)}>{value}×</button>)}
+  </div>
+}
+
 type Panel =
+  | { type: 'desk'; tab: Tab }
   | { type: 'plan' | 'restart'; role?: Role; job?: Job }
   | { type: 'result' }
   | null
 
-export function Airfield() {
+export function Airfield({ company }: { company: Company }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [field, setField] = useState<Field>()
   const [zoom, setZoom] = useState(1)
-  const [shift] = useState(() => new Shift(matchMedia('(prefers-reduced-motion: reduce)').matches))
-  const state = useSyncExternalStore(shift.subscribe, shift.getSnapshot)
+  const { airline } = company
+  const { shift } = airline
+  const day = useSyncExternalStore(airline.subscribe, airline.getSnapshot)
+  const state = shift.getSnapshot()
+  const [warning, setWarning] = useState(company.warning)
+  const destination = cities[day.first.destination].name
   const [panel, setPanel] = useState<Panel>(null)
   const [failed, setFailed] = useState(false)
   const planning = panel?.type === 'plan'
   const selected = planning ? panel.role ?? null : null
   const showFlight = planning || panel?.type === 'result'
   const queued = roles.reduce((count, role) => count + state.queues[role].length, 0)
-  const { paused, elapsed, speed, done } = state
+  const { paused, elapsed, operating, ready, finished } = day
+  const { done } = state
+  const desk = (tab: Tab) => setPanel({ type: 'desk', tab })
+  const controls = <TimeControls airline={airline} day={day} />
   const completed = jobs.filter(job => state.work[job].status === 'done').length
   const working = jobs.some(job => state.work[job].owner)
-  const flight = done ? 'Ready'
+  const flight = done ? 'Dispatch'
     : state.work.boarding.owner ? 'Boarding'
     : completed === 4 ? 'Board now'
     : elapsed >= departure ? 'Delayed'
@@ -85,11 +109,12 @@ export function Airfield() {
       if (disposed) return
       const result = await mountAirfield(canvas.current!, shift, setZoom, target => {
         if (!target) setPanel(null)
+        else if (airline.getSnapshot().operating) desk('Schedule')
         else if (shift.getSnapshot().done) setPanel({ type: 'result' })
         else if (target === 'aircraft') setPanel({ type: 'plan' })
         else if (typeof target === 'object') setPanel({ type: 'plan', job: target.job })
         else setPanel({ type: 'plan', role: target })
-      })
+      }, airline)
       if (disposed) return result.destroy()
       scene = result
       setField(result)
@@ -102,27 +127,30 @@ export function Airfield() {
       disposed = true
       scene?.destroy()
     }
-  }, [shift])
+  }, [shift, airline])
 
   useEffect(() => {
     field?.select(selected)
   }, [field, selected])
 
+  useEffect(() => company.watch(setWarning), [company])
+
   useEffect(() => {
-    if (done) setPanel({ type: 'result' })
-  }, [done])
+    if (ready) setPanel(previous => previous?.type === 'desk' ? previous : { type: 'result' })
+    if (finished) setPanel(previous => previous?.type === 'desk' ? previous : { type: 'desk', tab: 'Accounts' })
+  }, [ready, finished])
 
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (e.key === 'Escape') closePanel()
-      if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
+      if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('button, input, select'))) {
         e.preventDefault()
-        shift.setPaused(!shift.getSnapshot().paused)
+        airline.setPaused(!airline.getSnapshot().paused)
       }
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [shift])
+  }, [airline])
 
   return (
     <main className={styles.airfield}>
@@ -136,29 +164,35 @@ export function Airfield() {
             <Sunrise />
             <div>
               <time>{clockText(elapsed)}</time>
-              <h1>{paused ? done ? 'READY' : 'PAUSED' : 'MON · AXM'}</h1>
+              <h1>{finished ? 'HOME' : ready ? 'READY' : paused ? 'PAUSED' : 'DAY ' + day.day + ' · AXM'}</h1>
             </div>
           </header>
-          <div className={styles.speed}>
-            <Tool name={paused ? 'Resume simulation' : 'Pause simulation'} icon={paused ? 'play' : 'pause'}
-              action={() => shift.setPaused(!paused)} disabled={done} />
-            {([1, 3, 8] as const).map(value =>
-              <button type="button" key={value} aria-pressed={value === speed} disabled={done}
-                onClick={() => shift.setSpeed(value)}>{value}×</button>)}
-          </div>
+          {controls}
         </section>
 
-        <button type="button" className={styles.flight} aria-expanded={showFlight}
-          aria-label={'AF001 to Medellín at 08:00 · ' + completed + ' of 5 complete'}
-          title={done ? 'Shift result' : 'Crew plan for AF001'}
-          onClick={() => setPanel(showFlight ? null : done ? { type: 'result' } : { type: 'plan' })}>
-          <span className={styles.route}><Glyph icon="boarding" />Medellín <b>08:00</b></span>
-          <span className={styles.departure} data-late={elapsed >= departure && !done}>
-            <span>{flight}</span>
-            <span className={styles.blocks}>{jobs.map((job, index) => <i key={job} data-done={index < completed} />)}</span>
-            {completed}/5
-          </span>
-        </button>
+        <div className={styles.tickets}>
+          {operating ? <button className={styles.flight} onClick={() => desk(finished ? 'Accounts' : 'Schedule')}>
+            <span className={styles.route}><Glyph icon="boarding" />{finished ? 'Day report' : 'Schedule'} <b>{day.ledger.completed}/{day.trips.length}</b></span>
+            <span className={styles.departure}>{finished ? 'Day profit' : 'Forecast'} · {signed(day.ledger.projected)}</span>
+          </button> : <button type="button" className={styles.flight} aria-expanded={showFlight}
+            aria-label={'AF001 to ' + destination + ' at 08:00 · ' + completed + ' of 5 complete'}
+            title={ready ? 'Dispatch AF001' : 'Crew plan for AF001'}
+            onClick={() => setPanel(showFlight ? null : ready ? { type: 'result' } : { type: 'plan' })}>
+            <span className={styles.route}><Glyph icon="boarding" />{destination} <b>08:00</b></span>
+            <span className={styles.departure} data-late={elapsed >= departure && !done}>
+              <span>{flight}</span>
+              <span className={styles.blocks}>{jobs.map((job, index) => <i key={job} data-done={index < completed} />)}</span>
+              {completed}/5
+            </span>
+          </button>}
+          <button className={styles.network} onClick={() => desk('Routes')}>
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path fillRule="evenodd" d="M0 3l5-2 6 2 5-2v12l-5 2-6-2-5 2zm2 1v8l2-1V3zm5 0v8l3 1V5zm5 1v8l2-1V4z" />
+            </svg>
+            Routes &amp; fleet
+          </button>
+          {warning && <button className={styles.warning} onClick={() => desk('Accounts')}>{warning}</button>}
+        </div>
 
         {!done && <button className={styles.planToggle} aria-label="Crew plan" aria-expanded={planning}
           title={queued ? queued + (queued === 1 ? ' job queued' : ' jobs queued') : 'Plan work for the whole crew'}
@@ -169,7 +203,21 @@ export function Airfield() {
           Crew plan{queued > 0 && <b>{queued}</b>}
         </button>}
 
-        <div className={styles.roster} role="group" aria-label="Crew">
+        {operating && !finished && <button className={styles.planToggle} onClick={() => airline.nextEvent()}>
+          Next event ▸
+        </button>}
+        {operating ? <div className={styles.roster} role="group" aria-label="Fleet">
+          {tails.map(tail => {
+            const flights = day.trips.filter(t => t.tail === tail)
+            if (!flights.length) return null
+            const current = flights.find(t => t.free > elapsed) ?? flights[flights.length - 1]
+            return <button key={tail} onClick={() => desk('Schedule')}>
+              <span style={{ color: airframes[tail].color }}>{tail}
+                <small>{flightStatus(current, elapsed)}</small>
+              </span>
+            </button>
+          })}
+        </div> : <div className={styles.roster} role="group" aria-label="Crew">
           {roles.map(role => {
             const job = state.assigned[role]
             const percent = job && Math.floor(state.work[job].progress * 100)
@@ -182,7 +230,7 @@ export function Airfield() {
               </span>
             </button>
           })}
-        </div>
+        </div>}
 
         <div className={styles.camera} role="group" aria-label="Camera">
           <Tool name="Zoom out" icon="zoomOut" action={() => field.camera.zoomBy(0.8)} disabled={zoom <= 1} />
@@ -190,10 +238,12 @@ export function Airfield() {
           <Tool name="Zoom in" icon="zoomIn" action={() => field.camera.zoomBy(1.25)} disabled={zoom >= 3} />
         </div>
 
-        {planning ? <CrewPlan portraits={field.portraits} state={state} shift={shift}
+        {panel?.type === 'desk' ? <NetworkDesk company={company} warning={warning} day={day} initial={panel.tab}
+          controls={controls} close={closePanel} crew={() => setPanel(ready ? { type: 'result' } : { type: 'plan' })} />
+          : planning ? <CrewPlan destination={destination} portraits={field.portraits} state={state} shift={shift}
           selectedRole={panel.role} selectedJob={panel.job} focusRole={focusRole}
           restart={() => setPanel({ ...panel, type: 'restart' })} close={closePanel} />
-          : panel && <ShiftResult shift={shift} state={state} close={closePanel} onRestart={() => setPanel(null)} />}
+          : panel && <ShiftResult airline={airline} day={day} close={closePanel} dismiss={() => setPanel(null)} />}
       </>}
     </main>
   )

@@ -39,16 +39,16 @@ export function createWindsock() {
 }
 
 export function createApron() {
-  const apron = new Container()
+  const cones = new Container()
   // Project the high wing onto the concrete, keeping the contact shadows
   // underneath the three wheels. The parked plane has its own transparent layer.
-  apron.addChild(new Graphics().poly([
+  const shadow = new Graphics().poly([
     315, 414, 349, 402, 378, 398, 469, 368, 262, 307, 268, 301, 308, 296,
     533, 353, 662, 317, 612, 303, 626, 298, 692, 309, 733, 299, 745, 303,
     716, 316, 767, 331, 748, 337, 684, 325, 590, 368, 747, 416, 740, 424,
     701, 430, 535, 388, 424, 419, 390, 424, 354, 423, 334, 420,
   ]).fill({ color: 0x342150, alpha: 0.67 })
-    .ellipse(391, 421, 20, 4).ellipse(578, 409, 24, 4).fill({ color: 0x312046, alpha: 0.72 }))
+    .ellipse(391, 421, 20, 4).ellipse(578, 409, 24, 4).fill({ color: 0x312046, alpha: 0.72 })
   for (const [x, y] of [[798, 389], [818, 382], [304, 388]]) {
     const cone = new Graphics()
       .rect(-18, -2, 22, 4).fill({ color: 0x412843, alpha: 0.5 })
@@ -57,9 +57,9 @@ export function createApron() {
       .rect(-8, -5, 12, 2).rect(-6, -9, 8, 4).rect(-4, -16, 5, 4).rect(-2, -24, 2, 6).fill(0xff8224)
       .rect(-5, -12, 10, 3).rect(-3, -19, 6, 3).fill(0xffffe8)
     cone.position.set(x, y)
-    apron.addChild(cone)
+    cones.addChild(cone)
   }
-  return apron
+  return { cones, shadow }
 }
 
 // A few highlights on the puddles, and the taxiway edge lights in the distance.

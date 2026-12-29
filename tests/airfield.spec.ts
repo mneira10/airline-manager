@@ -24,7 +24,7 @@ test('pause freezes the airport while the camera remains usable', async ({ page 
   await canvas.focus()
   await page.mouse.move(580, 320)
   // Compare the actual scene, excluding the overlays and hover/focus changes.
-  const frame = () => page.screenshot({ clip: { x: 160, y: 120, width: 880, height: 420 } })
+  const frame = () => page.screenshot({ clip: { x: 160, y: 120, width: 840, height: 420 } })
   const home = await frame()
   expect((await frame()).equals(home)).toBe(true)
   await page.mouse.down()

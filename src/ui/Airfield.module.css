@@ -14,14 +14,14 @@
   user-select: none;
 }
 
-.airfield canvas {
+.airfield > canvas {
   display: block;
   width: 100%;
   height: 100%;
   cursor: grab;
   outline-offset: -5px;
 }
-.airfield canvas:active { cursor: grabbing }
+.airfield > canvas:active { cursor: grabbing }
 .airfield :focus-visible { outline: 3px solid white }
 .airfield {
   --roof: #193c49;
@@ -34,7 +34,7 @@
   --top: max(var(--inset), env(safe-area-inset-top));
 }
 .airfield * { box-sizing: border-box }
-.airfield button {
+.airfield :where(button) {
   cursor: pointer;
   font: inherit;
   color: inherit;
@@ -46,10 +46,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 .airfield button:disabled { cursor: default }
-.airfield small, .airfield h1, .airfield b, .departure { font: var(--mono) }
-.airfield small { display: block }
+.airfield :where(small, h1, b), .departure { font: var(--mono) }
+.airfield :where(small) { display: block }
 .airfield h1, .airfield h2, .airfield p { margin: 0 }
-.clock, .flight, .camera, .roster, .panel { position: absolute }
+.clock, .tickets, .camera, .roster, .panel { position: absolute }
 .clock, .airfield .flight, .roster button, .panel {
   border: 3px solid var(--ink);
   border-radius: 7px;
@@ -112,9 +112,29 @@
   color: var(--ink); background: #fff9ea
 }
 .speed button:enabled:active, .camera button:enabled:active { box-shadow: inset 0 3px #0003 }
-.airfield .flight {
+.tickets {
   top: var(--top);
   right: var(--right);
+  display: grid;
+  gap: 6px;
+}
+.tickets .network, .tickets .warning {
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 5px;
+  border: 3px solid var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 18px;
+  box-shadow: inset 0 2px #ffffff73, inset 0 -3px #0002, 0 3px #0a162578;
+}
+.tickets .network:hover { background: #ffdb80 }
+.tickets .warning { font: var(--mono); max-width: 230px; background: #ffae8d }
+.airfield .flight {
+  width: 100%;
   min-width: 234px;
   padding: 9px 13px 12px;
 }
@@ -172,10 +192,10 @@
 }
 
 .panel {
-  top: calc(var(--top) + 89px);
+  top: calc(var(--top) + 134px);
   right: var(--right);
   width: min(332px, 100% - var(--right) - var(--left));
-  max-height: calc(100% - var(--top) - var(--bottom) - 150px);
+  max-height: calc(100% - var(--top) - var(--bottom) - 209px);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -230,7 +250,7 @@
   .roster button { width: 162px; font-size: 16px; gap: 5px; padding: 6px }
   .roster small { font-size: 10.5px }
   .face { height: 36px; width: 36px }
-  .panel { max-height: calc(100% - var(--bottom) - var(--top) - 156px) }
+  .panel { max-height: calc(100% - var(--bottom) - var(--top) - 200px) }
 }
 @media (max-width: 680px) {
   .airfield { --inset: 9px }
@@ -239,7 +259,8 @@
   .clock header > svg { width: 43px; height: 38px }
   .clock time { font-size: 24px }
   .clock h1 { font-size: 10px }
-  .airfield .flight { min-width: 0; width: min(50%, 212px); padding: 8px }
+  .tickets { width: min(50%, 212px) }
+  .airfield .flight { min-width: 0; padding: 8px }
   .route { font-size: 19px; gap: 5px }
   .route b { font-size: 12px }
   .route svg { width: 16px }
@@ -271,7 +292,8 @@
   .clock header > svg, .route svg, .roster img { display: none }
   .speed { border-top: 0; border-left: 2px solid var(--ink) }
   .speed button { flex: none; width: 38px; height: 100% }
-  .airfield .flight { width: 180px; min-width: 0; padding: 3px 8px 5px; }
+  .tickets { width: 180px }
+  .airfield .flight { width: 100%; min-width: 0; padding: 3px 8px 5px; }
   .route { font-size: 17px }
   .route b { font-size: 12px }
   .departure { font-size: 10px; margin-top: 2px }
@@ -311,4 +333,22 @@
 }
 @media (max-height: 560px) and (min-width: 500px) {
   .airfield .planToggle { bottom: calc(var(--bottom) + 58px); font-size: 15px; height: 38px }
+}
+
+.panel .primary + .primary { background: var(--mint); margin-top: 7px }
+.panel .primary + .primary:hover { background: #b6f8dc }
+.roster[aria-label=Fleet] button { padding: 10px 12px; width: auto; min-width: 155px }
+.roster[aria-label=Fleet] small { color: var(--cream) }
+@media (max-width: 860px) {
+  .roster[aria-label=Fleet] button { padding: 8px; min-width: 0 }
+}
+@media (max-width: 680px) {
+  .tickets .network { font-size: 16px; padding: 6px }
+  .tickets .route { font-size: clamp(15px, 4.6vw, 19px) }
+  .roster[aria-label=Fleet] button { white-space: normal; height: 72px; padding: 4px }
+  .panel { max-height: calc(100% - var(--top) - var(--bottom) - 220px) }
+}
+@media (max-height: 560px) and (min-width: 500px) {
+  .tickets .network { font-size: 15px; padding: 4px }
+  .roster[aria-label=Fleet] button { padding: 4px; font-size: 14px; white-space: normal; height: 51px; width: 125px }
 }

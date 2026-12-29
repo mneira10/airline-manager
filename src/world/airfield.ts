@@ -3,9 +3,16 @@ import { roles, type Job, type Role, type Shift } from '../simulation/shift'
 import type { Point } from '../simulation/routes'
 import { createCamera, map, type CameraView } from './camera'
 import { createCrew, portrait } from './crew'
-import { createApron, createGlints, createWindsock } from './details'
+import { createGlints, createWindsock } from './details'
 import { createEquipment } from './equipment'
+import { createFlight, type ApronState } from './flight'
 import { createPassengers } from './passengers'
+
+export type ApronController = {
+  advance: (seconds: number) => void
+  getApron: () => ApronState
+  subscribe: (callback: () => void) => () => void
+}
 
 export type Field = Awaited<ReturnType<typeof mountAirfield>>
 export type Target = Role | 'aircraft' | { job: Job } | null
@@ -31,6 +38,7 @@ function createWorker(role: Role) {
 export async function mountAirfield(
   canvas: HTMLCanvasElement, shift: Shift,
   onZoom: (value: number) => void, onPick: (target: Target) => void,
+  ops: ApronController,
 ) {
   const [valley, aircraft] = ['/airport/valley.png', '/airport/caravan.png']
   const textures = await Assets.load<Texture>([valley, aircraft], {
@@ -57,9 +65,7 @@ export async function mountAirfield(
   const ground = new Sprite(scenery)
   ground.setSize(map.width, map.height)
   ground.y = map.top
-  const plane = new Sprite(caravan)
-  plane.position.set(281, 124)
-  plane.setSize(558, 314)
+  const flight = createFlight(caravan)
   const windsock = createWindsock()
   const glints = createGlints()
   const passengers = createPassengers()
@@ -68,19 +74,22 @@ export async function mountAirfield(
   const team = new Container()
   team.sortableChildren = true
   for (const { crew } of characters) team.addChild(crew.sprite)
-  world.addChild(ground, windsock.mast, glints.group, createApron(), plane, passengers.sprite, equipment.sprite, team)
+  world.addChild(ground, windsock.mast, glints.group, flight.apron, passengers.sprite, equipment.sprite, team, flight.flyby)
 
   let selected: Role | null = null
   let view: CameraView
   let time = 0
-  function draw() {
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  function draw(apron = ops.getApron()) {
     const { assigned, work } = shift.getSnapshot()
+    flight.update(apron, time, reducedMotion.matches)
     windsock.update(time)
     glints.update(time)
     passengers.update(shift.progress('checkIn'), shift.progress('boarding'), time)
     equipment.update(shift.progress('baggage'), work.fuel.status === 'working', time)
     for (const { role, crew, selection, meter, fill, clipboard } of characters) {
-      const { x, y, moving, left } = shift.pose(role)
+      crew.sprite.visible = role !== 'pilot' || !apron.operating || apron.phase === 'parked'
+      const { x, y, moving, left } = flight.crewPose(role, shift.pose(role))
       const job = assigned[role]
       crew.sprite.position.set(x, y)
       crew.sprite.zIndex = y
@@ -99,6 +108,7 @@ export async function mountAirfield(
     let distance = Infinity
     let picked: Target = null
     for (const { role, crew } of characters) {
+      if (!crew.sprite.visible) continue
       const dx = Math.abs(crew.sprite.x - point.x)
       const dy = Math.abs(crew.sprite.y - 35 - point.y)
       if (dx > Math.max(22, 21 / view.scale) || dy > Math.max(40, 21 / view.scale)) continue
@@ -115,10 +125,7 @@ export async function mountAirfield(
       return { job: 'baggage' }
     }
     if (x > 480 && x < 564 && y > 396 && y < 452 && work.fuel.status === 'working') return { job: 'fuel' }
-    const body = x > 325 && x < 809 && Math.abs(y - (461 - 0.35 * x)) < 58
-    const wing = x > 312 && x < 780 && Math.abs(y - (127 + 0.28 * x)) < 23
-    const tail = x > 707 && x < 786 && y > 135 && y < 259
-    return body || wing || tail ? 'aircraft' : null
+    return flight.hitTest(point) ? 'aircraft' : null
   }
 
   const hover = (event: PointerEvent) => {
@@ -147,13 +154,14 @@ export async function mountAirfield(
 
   app.ticker.add(tick => {
     const dt = tick.elapsedMS / 1000
-    shift.advance(dt)
-    time += Math.min(dt, 0.1) * Math.sqrt(shift.getSnapshot().speed)
-    draw()
+    ops.advance(dt)
+    const apron = ops.getApron()
+    if (!reducedMotion.matches) time += Math.min(dt, 0.1) * Math.sqrt(apron.speed)
+    draw(apron)
   })
   // Time spent in another tab never costs the player a departure.
   function syncClock() {
-    if (shift.getSnapshot().paused || document.hidden) {
+    if (ops.getApron().paused || document.hidden) {
       app.stop()
       draw()
       app.render()
@@ -161,8 +169,9 @@ export async function mountAirfield(
       app.start()
     }
   }
-  const unsubscribe = shift.subscribe(syncClock)
+  const unsubscribe = ops.subscribe(syncClock)
   document.addEventListener('visibilitychange', syncClock)
+  reducedMotion.addEventListener('change', syncClock)
   syncClock()
 
   return {
@@ -176,6 +185,7 @@ export async function mountAirfield(
     destroy() {
       unsubscribe()
       document.removeEventListener('visibilitychange', syncClock)
+      reducedMotion.removeEventListener('change', syncClock)
       canvas.removeEventListener('pointermove', hover)
       observer.disconnect()
       camera.destroy()
