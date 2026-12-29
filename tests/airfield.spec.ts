@@ -82,7 +82,7 @@ test('prepare the Caravan, board the passengers and replay the morning', async (
   // Pick the founder, plane and luggage cart in the default desktop view.
   await page.mouse.click(287, 405)
   await expect(page.getByRole('heading', { name: 'Founder' })).toBeVisible()
-  await expect(board).toBeDisabled()
+  await expect(board).toContainText('Waits for all four jobs')
   await page.getByRole('button', { name: /Check in passengers/ }).click()
   await page.mouse.click(670, 410)
   await page.getByRole('button', { name: /Preflight check/ }).click()
@@ -97,7 +97,7 @@ test('prepare the Caravan, board the passengers and replay the morning', async (
   await page.mouse.click(1040, 600)
   await page.getByRole('region', { name: 'Load baggage' }).getByRole('button', { name: /^Ground crew/ }).click()
   await crew.getByRole('button', { name: /Founder/ }).click()
-  await expect(board).toBeEnabled({ timeout: 15000 })
+  await expect(board).toContainText('Assign now', { timeout: 15000 })
   await board.click()
   await expect(page.getByRole('heading', { name: 'Ready for departure' })).toBeVisible({ timeout: 10000 })
   await expect(page.getByRole('status')).toContainText('min early')

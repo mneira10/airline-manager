@@ -34,6 +34,12 @@ The following timings and qualifications are playtest settings. The three people
 | Refuel the Caravan | Ground crew or founder | 27 min |
 | Board six passengers after the four other jobs finish | Founder or pilot | 18 min |
 
+**Crew plan.** The first playtest exposed a missing decision. The player could decide to refuel after baggage but had to watch the clock to give the order. Now the player can give both orders at once. The board above the crew portraits shows all three schedules on a common time scale. Pick an open job and a crew member, or queue work directly from the person or flight panel. The clock keeps its current speed while planning. Pause to think.
+
+Each person starts the next job automatically and walks straight to its station. The schedule accounts for travel, partial progress and waiting for others. Boarding always stays last, even when assigned first. Once every remaining job has an owner, the board can forecast when the plane will be ready. Select a planned job to change its place, move it to someone else or remove it. Moving a job ahead of active work preserves the unfinished job. Taking over an active job starts it immediately and puts any interrupted work next in line.
+
+**Try it.** Queue check-in then boarding for the founder, preflight for the pilot, and loading then refueling for ground crew. Swap the two ramp jobs and compare the estimates. Resume the clock and watch how the founder waits for the ramp to clear.
+
 Time runs at one game minute every two seconds at 1×. Use 3× and 8× to move ahead or pause to plan. A hidden tab suspends play. Reduced motion starts the game paused. A late crew can still finish. The clock stops when the last passenger boards, and the player can see the time margin and replay the shift. Takeoff, the late family decision, the return leg, finances and saving are still ahead.
 
 **First review · Morning in Armenia.** The approved scene features the parked Caravan, hangar, moving crew and simplified vegetation. Drag down to see the coffee farms. The [art guide](airfield-art.md) records the palette, scale and layering decisions.

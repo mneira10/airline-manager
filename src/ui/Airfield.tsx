@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Shift, clockText, departure, jobs, roles, staff } from '../simulation/shift'
 import { duty, FlightPanel, Glyph, type Panel } from './FlightPanel'
+import { CrewPlan } from './CrewPlan'
 import type { Field } from '../world/airfield'
 import styles from './Airfield.module.css'
 
@@ -48,9 +49,12 @@ export function Airfield() {
   const [zoom, setZoom] = useState(1)
   const [shift] = useState(() => new Shift(matchMedia('(prefers-reduced-motion: reduce)').matches))
   const state = useSyncExternalStore(shift.subscribe, shift.getSnapshot)
-  const [panel, setPanel] = useState<Panel>(null)
+  const [panel, setPanel] = useState<Panel | { type: 'plan' }>(null)
   const [failed, setFailed] = useState(false)
   const selected = panel?.type === 'crew' ? panel.role : null
+  const planning = panel?.type === 'plan'
+  const showFlight = !!panel && !selected && !planning
+  const queued = roles.reduce((count, role) => count + state.queues[role].length, 0)
   const { paused, elapsed, speed, done } = state
   const completed = jobs.filter(job => state.work[job].status === 'done').length
   const working = jobs.some(job => state.work[job].owner)
@@ -130,9 +134,9 @@ export function Airfield() {
           </div>
         </section>
 
-        <button type="button" className={styles.flight} aria-expanded={!!panel && !selected}
+        <button type="button" className={styles.flight} aria-expanded={showFlight}
           aria-label={'Flight prep · AF001 to Medellín at 08:00 · ' + completed + ' of 5 complete'}
-          onClick={() => setPanel(panel && !selected ? null : { type: 'flight' })}>
+          onClick={() => setPanel(showFlight ? null : { type: 'flight' })}>
           <span className={styles.route}><Glyph icon="boarding" />Medellín <b>08:00</b></span>
           <span className={styles.departure} data-late={elapsed >= departure && !done}>
             <span>{flight}</span>
@@ -140,6 +144,15 @@ export function Airfield() {
             {completed}/5
           </span>
         </button>
+
+        {!done && <button className={styles.planToggle} aria-label="Crew plan" aria-expanded={planning}
+          title={queued ? queued + (queued === 1 ? ' job queued' : ' jobs queued') : 'Plan work for the whole crew'}
+          onClick={() => setPanel(planning ? null : { type: 'plan' })}>
+          <svg width="21" height="21" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M1 2h3v3H1zm5 0h9v3H6zM1 7h3v3H1zm5 0h6v3H6zM1 12h3v3H1zm5 0h8v3H6z" />
+          </svg>
+          Crew plan{queued > 0 && <b>{queued}</b>}
+        </button>}
 
         <div className={styles.roster} role="group" aria-label="Crew">
           {roles.map(role => {
@@ -161,7 +174,9 @@ export function Airfield() {
           <Tool name="Zoom in" icon="zoomIn" action={() => field.camera.zoomBy(1.25)} disabled={zoom >= 3} />
         </div>
 
-        {panel && <FlightPanel portraits={field.portraits} key={panel.type} panel={panel} setPanel={setPanel} shift={shift} state={state} />}
+        {planning ? <CrewPlan portraits={field.portraits} state={state} shift={shift} close={() => setPanel(null)} />
+          : panel && <FlightPanel portraits={field.portraits} key={panel.type} panel={panel} setPanel={setPanel} shift={shift} state={state}
+              openPlan={() => setPanel({ type: 'plan' })} />}
       </>}
     </main>
   )

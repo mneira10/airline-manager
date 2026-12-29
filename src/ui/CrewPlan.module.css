@@ -1,0 +1,173 @@
+.frame {
+  position: absolute;
+  inset: calc(var(--top) + 117px) var(--right) calc(var(--bottom) + 82px) var(--left);
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  pointer-events: none;
+}
+.plan {
+  --line: #dfcda8;
+  --names: 175px;
+  --pad: 18px;
+  width: min(790px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff1d1;
+  box-shadow: 0 5px #0a162578, 0 12px 70px #10273466;
+  pointer-events: auto;
+  font-size: 18px;
+}
+.plan [data-job=checkIn] { --accent: #238c83 }
+.plan [data-job=inspection] { --accent: #347db0 }
+.plan [data-job=fuel] { --accent: #da8521 }
+.plan [data-job=baggage] { --accent: #c6505c }
+.plan [data-job=boarding] { --accent: #8754af }
+.plan header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 11px var(--pad);
+  box-shadow: var(--shadow);
+  background: var(--roof);
+  color: var(--cream);
+}
+.plan header small { color: var(--gold); letter-spacing: .04em }
+.plan h2 { font-size: 26px; line-height: 1.2 }
+.estimate {
+  margin-left: auto;
+  font: var(--mono);
+  color: var(--mint);
+  text-align: right;
+}
+.estimate strong { font-size: 18px }
+.estimate[data-late=true] { color: #ffb38a }
+.plan .close {
+  height: 38px;
+  width: 38px;
+  background: #285261;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  font: 600 25px monospace;
+  text-align: center;
+}
+.plan .close:hover { color: var(--gold) }
+.schedule { padding: 0 var(--pad) }
+.scale, .lane {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+  border-bottom: 2px solid var(--line);
+}
+.scale { padding: 13px 0 7px; color: #425769 }
+.scale > div { display: flex; justify-content: space-between }
+.lane { padding: 12px 0 9px }
+.lane:last-child { border-bottom: 0 }
+.person { display: flex; align-items: center; gap: 8px; font-size: 17px }
+.person small, .editor small, .steps small { color: #425769; margin-top: 3px; font-size: 11px }
+.person small { color: #1c585d }
+.sequence { min-width: 0; position: relative }
+.track {
+  position: relative;
+  height: 12px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #d7c6a2 0 2px, transparent 2px 25%), #ecdfc1;
+  box-shadow: inset 0 2px #10273415;
+}
+.bar { position: absolute; top: 0; background: var(--accent); height: 12px; box-shadow: inset 0 -3px #10273433; border-right: 1px solid #ffefcb }
+.track i { position: absolute; pointer-events: none; z-index: 1; top: -3px; height: 18px; width: 3px; background: var(--ink) }
+.steps, .steps button, .actions, .actions button, .subtitle { display: flex; align-items: center }
+.steps { gap: 4px; flex-wrap: wrap; min-height: 45px; margin-top: 4px }
+.steps button { font-size: 17px; gap: 5px }
+.steps button > span:last-child { padding: 3px 5px; border-radius: 4px }
+.steps i { display: inline-block; background: var(--accent); width: 9px; height: 9px; margin-right: 5px }
+.steps button:hover .bar, .steps button[aria-pressed=true] .bar { outline: 2px solid var(--ink) }
+.steps button:hover > span:last-child, .steps button[aria-pressed=true] > span:last-child { background: #ffdb81 }
+.steps small { margin-top: 0 }
+.plan button:focus-visible { outline: 3px solid #158485; outline-offset: -2px }
+.editor {
+  padding: 13px var(--pad) 16px;
+  border-top: 2px solid var(--line);
+  background: #f2e5c9;
+  min-height: 108px;
+}
+.subtitle { justify-content: space-between; font-size: 18px; gap: 6px }
+.subtitle button { color: #185766; text-decoration: underline; font: var(--mono); padding: 4px 8px }
+.actions { flex-wrap: wrap; gap: 6px; margin-top: 8px }
+.actions button {
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 11px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  min-height: 40px;
+  background: #fff6dc;
+  box-shadow: inset 0 -3px #10273420, 0 2px #10273426;
+  font-size: 16px;
+}
+.actions [data-job] { flex-direction: row; gap: 6px }
+.actions svg { width: 18px; height: 18px; color: var(--accent) }
+.actions [data-remove=true] { color: #913545 }
+.actions button:hover { background: #ffdb81 }
+@media (min-width: 1100px) {
+  .frame { inset-block: calc(var(--top) + 64px) calc(var(--bottom) + 74px) }
+}
+@media (max-width: 760px) {
+  .plan { --pad: 12px; --names: 115px }
+  .person { flex-direction: column; align-items: flex-start; font-size: 15px; gap: 3px }
+  .person img { height: 32px; width: 32px }
+  .steps { gap: 3px }
+  .steps button { font-size: 15px; gap: 3px }
+  .steps small, .person small { font-size: 10px }
+  .steps button > span:last-child { padding-inline: 2px }
+  .actions button { font-size: 15px; padding: 6px 8px }
+}
+@media (max-width: 680px) {
+  .frame { inset-block: calc(var(--top) + 104px) calc(var(--bottom) + 95px) }
+  .plan { --names: 94px; --pad: 10px }
+  .plan header { gap: 6px; padding-block: 8px }
+  .plan h2 { font-size: 21px }
+  .estimate { font-size: 11px }
+  .estimate strong { display: block; font-size: 16px }
+  .plan header small { font-size: 10px }
+  .scale small { font-size: 10px }
+  .scale { padding-block: 10px 6px }
+  .lane { padding: 9px 0 }
+  .person { font-size: 14px }
+  .person img { display: none }
+  .subtitle { font-size: 16px }
+  .editor { min-height: 90px; padding-block: 10px 13px }
+  .actions button { flex-grow: 1 }
+}
+@media (max-width: 359px) {
+  .plan { --names: 83px; --pad: 8px }
+  .person { font-size: 13px }
+}
+@media (max-height: 680px) {
+  .frame { inset-block-end: var(--bottom) }
+}
+@media (max-height: 560px) and (min-width: 500px) {
+  .frame { inset-block-start: calc(var(--top) + 58px) }
+  .plan { --names: 117px; --pad: 9px }
+  .plan header { padding-block: 5px }
+  .plan header small, .person img { display: none }
+  .plan h2 { font-size: 20px }
+  .person { gap: 0; font-size: 15px }
+  .scale { padding-block: 6px 4px }
+  .lane { padding-block: 4px }
+  .steps { min-height: 30px; margin-top: 2px }
+  .steps button > span:last-child { padding-block: 0 }
+  .track, .bar { height: 8px }
+  .track i { height: 14px }
+  .steps button { font-size: 15px }
+  .editor { min-height: 60px; padding-block: 6px 9px }
+}

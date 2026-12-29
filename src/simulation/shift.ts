@@ -52,11 +52,13 @@ export function clockText(elapsed: number) {
 type Walk = { path: ReturnType<typeof route>; start: number }
 type Worker = {
   job: Job | null
+  queue: Job[]
   walk: Walk | null
   idleSince: number
 }
 type Work = {
   owner: Role | null
+  queuedBy: Role | null
   progress: number
   remaining: number
   status: 'waiting' | 'walking' | 'working' | 'done'
@@ -68,14 +70,17 @@ export type Snapshot = {
   done: boolean
   work: Record<Job, Work>
   assigned: Record<Role, Job | null>
+  queues: Record<Role, readonly Job[]>
 }
+
+export type Forecast = Partial<Record<Job, { start: number; end: number }>>
 
 export function locked(job: Job, work: Snapshot['work']) {
   return job === 'boarding' && jobs.some(id => id !== job && work[id].status !== 'done')
 }
 
 function freshCrew(): Record<Role, Worker> {
-  const available = () => ({ job: null, walk: null, idleSince: 0 })
+  const available = (): Worker => ({ job: null, queue: [], walk: null, idleSince: 0 })
   return { founder: available(), pilot: available(), ramp: available() }
 }
 
@@ -122,15 +127,20 @@ export class Shift {
   private read(): Snapshot {
     const work = {} as Snapshot['work']
     const assigned = {} as Snapshot['assigned']
-    for (const role of roles) assigned[role] = this.workers[role].job
+    const queues = {} as Snapshot['queues']
+    for (const role of roles) {
+      assigned[role] = this.workers[role].job
+      queues[role] = this.workers[role].queue.slice()
+    }
     for (const job of jobs) {
       const owner = roles.find(role => assigned[role] === job) ?? null
+      const queuedBy = roles.find(role => queues[role].includes(job)) ?? null
       const remaining = this.remaining[job]
       const status = remaining === 0 ? 'done' : !owner ? 'waiting'
         : this.workers[owner].walk ? 'walking' : 'working'
-      work[job] = { owner, progress: this.progress(job), remaining, status }
+      work[job] = { owner, queuedBy, progress: this.progress(job), remaining, status }
     }
-    return { elapsed: this.elapsed, speed: this.speed, paused: this.paused, done: this.done, assigned, work }
+    return { elapsed: this.elapsed, speed: this.speed, paused: this.paused, done: this.done, assigned, queues, work }
   }
 
   private publish() {
@@ -156,28 +166,95 @@ export class Shift {
     return { ...tasks[job].station, moving: false, left: job !== 'baggage' }
   }
 
-  private send(role: Role, job: Job | null, start: number, from: Point) {
-    const path = route(from, job ? tasks[job].station : staff[role])
-    this.workers[role] = {
-      job,
-      walk: path.duration > 0 ? { path, start } : null,
-      idleSince: start + path.duration,
+  private send(role: Role, job: Job | null) {
+    const path = route(this.pose(role), job ? tasks[job].station : staff[role])
+    const worker = this.workers[role]
+    worker.job = job
+    worker.walk = path.duration > 0 ? { path, start: this.elapsed } : null
+    worker.idleSince = this.elapsed + path.duration
+  }
+
+  private canStart(job: Job) {
+    return job !== 'boarding' || jobs.every(id => id === job || this.remaining[id] === 0)
+  }
+
+  // Recheck everyone when a job finishes. The pilot may have been waiting
+  // for the last bag while another employee finished loading it.
+  private dispatch() {
+    for (const role of roles) {
+      const worker = this.workers[role]
+      const next = worker.queue[0]
+      if (!worker.job && next && this.canStart(next)) {
+        worker.queue.shift()
+        this.send(role, next)
+      }
+    }
+  }
+
+  private removeReservation(job: Job) {
+    const role = this.snapshot.work[job].queuedBy
+    if (role) {
+      const queue = this.workers[role].queue
+      queue.splice(queue.indexOf(job), 1)
     }
   }
 
   assign(role: Role, job: Job) {
     if (this.done || !tasks[job].crew.includes(role) || !this.remaining[job]
-      || locked(job, this.snapshot.work) || this.workers[role].job === job) return false
+      || !this.canStart(job) || this.workers[role].job === job) return false
     const owner = this.snapshot.work[job].owner
-    if (owner) this.send(owner, null, this.elapsed, this.pose(owner))
-    this.send(role, job, this.elapsed, this.pose(role))
+    if (owner) {
+      this.send(owner, null)
+      // A takeover is urgent. Resume the recipient's interrupted job next.
+      const current = this.workers[role].job
+      if (current) this.workers[role].queue.unshift(current)
+    }
+    this.removeReservation(job)
+    this.send(role, job)
+    this.dispatch()
     this.publish()
     return true
   }
 
+  // Added work starts immediately if it can. Boarding stays last even when
+  // the player plans it before check-in or assigns another job later.
+  enqueue(role: Role, job: Job) {
+    const { owner, queuedBy } = this.snapshot.work[job]
+    if (this.done || owner || queuedBy === role || !this.remaining[job] || !tasks[job].crew.includes(role)) return false
+    this.removeReservation(job)
+    const queue = this.workers[role].queue
+    const boarding = queue.indexOf('boarding')
+    queue.splice(boarding < 0 ? queue.length : boarding, 0, job)
+    this.dispatch()
+    this.publish()
+    return true
+  }
+
+  cancel(job: Job) {
+    if (!this.snapshot.work[job].queuedBy) return
+    this.removeReservation(job)
+    this.publish()
+  }
+
+  moveEarlier(job: Job) {
+    const role = this.snapshot.work[job].queuedBy
+    if (!role || !this.canStart(job)) return
+    const { job: current, queue } = this.workers[role]
+    const index = queue.indexOf(job)
+    if (index > 0) {
+      queue.splice(index, 1)
+      queue.splice(index - 1, 0, job)
+    } else if (current) {
+      queue[0] = current
+      this.send(role, job)
+    }
+    this.publish()
+  }
+
   release(role: Role) {
     if (!this.workers[role].job) return
-    this.send(role, null, this.elapsed, this.pose(role))
+    this.send(role, null)
+    this.dispatch()
     this.publish()
   }
 
@@ -208,36 +285,69 @@ export class Shift {
     let end = this.elapsed + realSeconds * 30 * this.speed
     // Fractional frames can land a few ULPs before a whole clock second.
     if (Math.abs(end - Math.round(end)) < 1e-8) end = Math.round(end)
-    const boarder = this.snapshot.work.boarding.owner
-    // Boarding is the last job. Stop exactly when it finishes, even at 8×.
-    if (boarder) {
-      const walk = this.workers[boarder].walk
-      const start = walk ? walk.start + walk.path.duration : this.elapsed
-      end = Math.min(end, start + this.remaining.boarding)
-    }
     let changed = Math.floor(this.elapsed / 60) !== Math.floor(end / 60)
+    while (!this.done && this.elapsed < end) {
+      if (this.step(end)) changed = true
+    }
+    if (changed) this.publish()
+  }
+
+  // Advance every worker to the same event boundary before starting the next
+  // tasks. A single fast frame can contain several arrivals and handoffs.
+  private step(until: number) {
+    let next = until
+    for (const role of roles) {
+      const { walk, job } = this.workers[role]
+      if (walk) next = Math.min(next, walk.start + walk.path.duration)
+      else if (job) next = Math.min(next, this.elapsed + this.remaining[job])
+    }
+    const before = this.elapsed
+    this.elapsed = next
+    let changed = false
     for (const role of roles) {
       const worker = this.workers[role]
-      let start = this.elapsed
-      if (worker.walk) {
-        start = worker.walk.start + worker.walk.path.duration
-        if (start > end) continue
-        worker.walk = null
-        changed = true
-      }
-      const job = worker.job
-      if (!job) continue
-      const finish = start + this.remaining[job]
-      this.remaining[job] = Math.max(0, finish - end)
-      if (finish <= end) {
-        this.send(role, null, finish, tasks[job].station)
-        const returning = this.workers[role].walk
-        if (returning && finish + returning.path.duration <= end) this.workers[role].walk = null
-        changed = true
-        if (job === 'boarding') this.done = this.paused = true
+      const { job, walk } = worker
+      if (walk) {
+        if (walk.start + walk.path.duration <= next) {
+          worker.walk = null
+          changed = true
+        }
+      } else if (job) {
+        const finish = before + this.remaining[job]
+        this.remaining[job] = Math.max(0, finish - next)
+        if (finish <= next) {
+          this.send(role, null)
+          changed = true
+          if (job === 'boarding') this.done = this.paused = true
+        }
       }
     }
-    this.elapsed = end
-    if (changed) this.publish()
+    if (changed) this.dispatch()
+    return changed
+  }
+
+  // Preview only planned work. Reuse the exact walking and dispatch rules so
+  // waiting for other people and partially completed jobs cost the right time.
+  forecast(): Forecast {
+    const copy = new Shift()
+    copy.elapsed = this.elapsed
+    copy.remaining = { ...this.remaining }
+    for (const role of roles) {
+      const worker = this.workers[role]
+      copy.workers[role] = { ...worker, queue: worker.queue.slice() }
+    }
+    const result: Forecast = {}
+    while (roles.some(role => copy.workers[role].job)) {
+      for (const role of roles) {
+        const job = copy.workers[role].job
+        if (job) result[job] ??= { start: copy.elapsed, end: 0 }
+      }
+      copy.step(Infinity)
+      for (const job of jobs) {
+        const slot = result[job]
+        if (slot && !slot.end && !copy.remaining[job]) slot.end = copy.elapsed
+      }
+    }
+    return result
   }
 }

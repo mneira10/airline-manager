@@ -23,21 +23,53 @@ export function Glyph({ icon }: { icon: Job | 'done' }) {
   </svg>
 }
 
-const shortNames: Record<Job, string> = {
+export const shortNames: Record<Job, string> = {
   fuel: 'Refueling', inspection: 'Preflight', checkIn: 'Check-in', boarding: 'Boarding', baggage: 'Baggage',
 }
 
 export function duty(state: Snapshot, role: Role) {
   const job = state.assigned[role]
-  if (!job) return state.done ? 'Ready' : 'Available'
+  if (!job) return state.done ? 'Ready' : state.queues[role].length ? 'Awaiting prep' : 'Available'
   return state.work[job].status === 'walking' ? 'Walking' : shortNames[job]
 }
 
+export function orderLabel(state: Snapshot, role: Role, job: Job) {
+  const { owner, queuedBy } = state.work[job]
+  if (owner === role) return 'Unassign'
+  if (queuedBy === role) return 'Remove'
+  if (owner) return 'Take over'
+  if (queuedBy) return 'Move here'
+  return state.assigned[role] || locked(job, state.work) ? 'Queue' : 'Assign'
+}
+
+export function orderDetail(state: Snapshot, role: Role, job: Job) {
+  const current = state.assigned[role]
+  if (state.work[job].owner) return current ? 'Resume ' + shortNames[current] + ' after' : 'Start now'
+  if (locked(job, state.work)) return 'After all prep'
+  const previous = state.queues[role].filter(id => id !== 'boarding').at(-1) ?? current
+  return previous ? 'After ' + shortNames[previous] : 'Start now'
+}
+
+export function giveOrder(shift: Shift, role: Role, job: Job) {
+  const { owner, queuedBy } = shift.getSnapshot().work[job]
+  if (owner === role) shift.release(role)
+  else if (queuedBy === role) shift.cancel(job)
+  else if (owner) shift.assign(role, job)
+  else shift.enqueue(role, job)
+}
+
 function detail(state: Snapshot, job: Job, role?: Role) {
-  const { status, owner, progress } = state.work[job]
+  const { status, owner, queuedBy, progress } = state.work[job]
   if (status === 'done') return 'Complete'
-  if (locked(job, state.work)) return 'Finish the other four jobs first'
   if (role && !tasks[job].crew.includes(role)) return tasks[job].requirement
+  if (queuedBy) {
+    if (role && role !== queuedBy) return 'Move from ' + staff[queuedBy].name
+    const index = state.queues[queuedBy].indexOf(job)
+    const after = index ? state.queues[queuedBy][index - 1] : state.assigned[queuedBy]
+    const when = !after || locked(job, state.work) ? 'after prep' : 'after ' + shortNames[after]
+    return (role ? 'Queued' : staff[queuedBy].name) + ' · ' + when
+  }
+  if (locked(job, state.work)) return 'Waits for all four jobs'
   if (owner) {
     if (role && role !== owner) return 'Take over from ' + staff[owner].name.toLowerCase()
     if (status === 'walking') return staff[owner].name + ' on the way'
@@ -46,11 +78,13 @@ function detail(state: Snapshot, job: Job, role?: Role) {
       : job === 'baggage' ? Math.floor(progress * 3) + '/3 bags' : Math.floor(progress * 100) + '%'
     return staff[owner].name + ' · ' + label
   }
+  if (role && state.assigned[role]) return orderDetail(state, role, job)
   if (progress) return 'Resume · ' + Math.floor(progress * 100) + '% done'
   return role ? 'Assign now' : tasks[job].requirement
 }
 
-export function FlightPanel({ shift, state, panel, setPanel, portraits }: {
+export function FlightPanel({ shift, state, panel, setPanel, portraits, openPlan }: {
+  openPlan: () => void
   portraits: Record<Role, string>
   shift: Shift
   state: Snapshot
@@ -59,13 +93,14 @@ export function FlightPanel({ shift, state, panel, setPanel, portraits }: {
 }) {
   const role = panel.type === 'crew' ? panel.role : undefined
   const task = panel.type === 'task' && state.work[panel.job].status !== 'done' ? panel.job : undefined
-  const owner = task && state.work[task].owner
+  const owner = task && (state.work[task].owner ?? state.work[task].queuedBy)
   const active = role ? state.assigned[role] : null
   const title = state.done ? 'Ready for departure' : panel.type === 'restart' ? 'Restart morning?'
     : role ? staff[role].name : task ? tasks[task].name : 'Flight prep'
   const close = () => setPanel(null)
   function assign(person: Role, job: Job) {
-    if (shift.assign(person, job)) close()
+    giveOrder(shift, person, job)
+    close()
   }
   const difference = Math.floor(state.elapsed / 60) - departure / 60
   const late = difference > 0
@@ -96,45 +131,50 @@ export function FlightPanel({ shift, state, panel, setPanel, portraits }: {
         <div className={styles.rows}>
           {roles.map(person => {
             const eligible = tasks[task].crew.includes(person)
-            const current = state.assigned[person]
-            const busy = current === task
+            const busy = person === owner
             return <button key={person} className={styles.row} disabled={!eligible || busy}
               onClick={() => assign(person, task)}>
               <img className={styles.face} src={portraits[person]} alt="" />
               <span>{staff[person].name}
                 <small>{!eligible ? tasks[task].requirement : busy ? 'Already assigned'
-                  : current ? 'Pause ' + tasks[current].name.toLowerCase() : 'Available'}</small>
+                  : orderDetail(state, person, task)}</small>
               </span>
-              {eligible && !busy && <b>{owner ? 'Take over' : 'Assign'}</b>}
+              {eligible && !busy && <b>{orderLabel(state, person, task)}</b>}
             </button>
           })}
         </div>
         {owner && <button className={styles.link} onClick={() => {
-          shift.release(owner)
+          giveOrder(shift, owner, task)
           setPanel({ type: 'flight' })
-        }}>Unassign {staff[owner].name}</button>}
+        }}>{state.work[task].owner ? 'Unassign' : 'Remove from queue ·'} {staff[owner].name}</button>}
         <button className={styles.link} onClick={() => setPanel({ type: 'flight' })}>← Flight prep</button>
       </> : <>
         <div className={styles.rows}>
           {jobs.map(job => {
             const { status, remaining } = state.work[job]
             const complete = status === 'done'
-            const blocked = locked(job, state.work) || !!role && !tasks[job].crew.includes(role)
+            const blocked = !!role && !tasks[job].crew.includes(role)
             const current = active === job
+            const queued = role && state.work[job].queuedBy === role
+            const action = role && (active || state.work[job].queuedBy || locked(job, state.work))
+              ? orderLabel(state, role, job) : null
             return <button key={job} className={styles.row} disabled={blocked || complete}
-              data-state={complete ? 'complete' : current ? 'current' : ''}
+              data-state={complete ? 'complete' : current ? 'current' : queued ? 'queued' : ''}
               onClick={() => {
                 if (!role) setPanel({ type: 'task', job })
                 else if (current) shift.release(role)
+                else if (queued) shift.cancel(job)
                 else assign(role, job)
               }}>
               <Glyph icon={complete ? 'done' : job} />
               <span>{tasks[job].name}<small>{detail(state, job, role)}</small></span>
-              {!complete && <b>{current ? 'Unassign' : Math.ceil(remaining / 60) + ' min'}</b>}
+              {!complete && <b>{!blocked && action ? action : Math.ceil(remaining / 60) + ' min'}</b>}
             </button>
           })}
         </div>
-        {role ? <p className={styles.note}>{active ? 'Switching jobs keeps your progress.' : 'Times exclude walking.'}</p>
+        {role ? <button className={styles.link} onClick={openPlan}>
+          {active || state.queues[role].length ? 'View & reorder in Crew plan' : 'Open crew plan'}
+        </button>
           : <button className={styles.link} onClick={() => setPanel({ type: 'restart' })}>Restart morning</button>}
       </>}
     </section>

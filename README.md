@@ -12,8 +12,14 @@ Caravan and a small team in Armenia, Colombia.
 Get six passengers aboard AF001 for the 08:00 to Medellín. Start at 06:00
 and choose a crew member or open the flight checklist by selecting the Caravan.
 You can also select the check-in window, baggage cart or active fuel cart.
-Finish check-in, preflight, loading and refueling, then assign boarding.
+Boarding starts after check-in, preflight, loading and refueling.
 The shift ends when the Caravan is ready, even if you run late.
+
+Open **Crew plan** above the crew portraits to see everyone on one timeline.
+Pick a job, then pick a person. Busy crew start the next job automatically.
+You can queue boarding early. It waits for all four other jobs to finish.
+Select any planned job to move it earlier, transfer it or remove it. The
+estimated ready time includes walking and appears once all jobs have a plan.
 
 Pause to plan and reassign crew. Progress carries over when someone takes
 over a job. At 1×, a game minute takes two seconds. Use 3× or 8× to speed up
@@ -48,7 +54,7 @@ npm run test:e2e
 The build runs a strict TypeScript check. Vitest covers the simulation,
 crew routes and camera controls.
 Playwright starts a local production preview and checks both pages,
-including a complete morning shift. To use an
+including both manual and queued morning shifts. To use an
 installed Chromium executable set `CHROMIUM_PATH`. Set `PLAY_URL` to the base
 URL of an existing deployment to check that instead of starting a preview.
 

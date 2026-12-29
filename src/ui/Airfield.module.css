@@ -46,7 +46,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .airfield button:disabled { cursor: default }
-.airfield small, .airfield h1, .airfield b, .departure, .note { font: var(--mono) }
+.airfield small, .airfield h1, .airfield b, .departure { font: var(--mono) }
 .airfield small { display: block }
 .airfield h1, .airfield h2, .airfield p { margin: 0 }
 .clock, .flight, .camera, .roster, .panel { position: absolute }
@@ -219,13 +219,15 @@
 .row[data-state=current] { background: #ffe094 }
 .row:enabled:hover { background: #ffdd8a }
 .row:focus-visible, .link:focus-visible, .primary:focus-visible { outline: 3px solid #1e8485; outline-offset: -4px }
-.panel .link, .note {
+.panel .link {
   font: var(--mono);
   width: 100%;
   text-align: center;
   padding: 12px 5px;
+  color: #185766;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.panel .link { color: #185766; text-decoration: underline; text-underline-offset: 3px }
 .panel .link:hover { background: #f4deb2 }
 .result { padding: 16px; font: var(--mono); font-size: 14px }
 .result strong { color: #206053; font-size: 16px }
@@ -297,4 +299,35 @@
   .panel { top: var(--top); bottom: auto; max-height: calc(100% - var(--top) - var(--bottom) - 58px) }
   .panel header { padding-block: 5px; position: sticky; top: 0 }
   .rows .row { min-height: 45px; padding-block: 6px }
+}
+
+.row[data-state=queued] { background: #cce6e6 }
+.row[data-state=queued]:hover { background: #a8d8da }
+.airfield .planToggle {
+  position: absolute;
+  left: var(--left);
+  bottom: calc(var(--bottom) + 77px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 43px;
+  padding: 0 12px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  font-size: 18px;
+  background: var(--roof);
+  box-shadow: var(--shadow);
+}
+.planToggle svg { color: var(--gold) }
+.planToggle b { background: var(--gold); color: var(--ink); padding: 1px 4px; border-radius: 3px }
+.airfield .planToggle:hover { background: #275267 }
+.airfield .planToggle[aria-expanded=true] { border-color: var(--gold) }
+@media (max-width: 860px) {
+  .airfield .planToggle { bottom: calc(var(--bottom) + 62px) }
+}
+@media (max-width: 680px) {
+  .airfield .planToggle { bottom: calc(var(--bottom) + 98px); font-size: 16px; padding: 0 8px; gap: 6px }
+}
+@media (max-height: 560px) and (min-width: 500px) {
+  .airfield .planToggle { bottom: calc(var(--bottom) + 58px); font-size: 15px; height: 38px }
 }
