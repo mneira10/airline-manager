@@ -4,6 +4,7 @@ import type { Airline, Operations } from '../simulation/airline'
 import { closeOfDay, flightNumber, flightStatus, minute, phase, repeatPlan, type Trip } from '../simulation/network'
 import { clockText } from '../simulation/shift'
 import type { DeskActions } from './NetworkDesk'
+import { MoveTrip } from './MoveTrip'
 import { Shipment } from './Shipment'
 import styles from './NetworkDesk.module.css'
 
@@ -43,6 +44,7 @@ export function Schedule({ day, airline, plan, highlight, crew }: {
   airline: Airline
   highlight?: number
 } & Pick<DeskActions, 'plan' | 'crew'>) {
+  const [moving, setMoving] = useState<number>()
   const [cancel, confirm] = useState<number>()
   const special = shippers[dailyContract(day.day)]
   const repeat = day.yesterday.length && !day.operating && day.trips.length === 1 ? repeatPlan(day, day.yesterday) : null
@@ -90,11 +92,16 @@ export function Schedule({ day, airline, plan, highlight, crew }: {
           <div>
             {state !== 'scheduled' ? <button className={styles.sub} onClick={() => plan(t.tail, t.destination)}>Fly again</button>
               : t.number === 1 ? <button className={styles.sub} onClick={crew}>{day.ready ? 'Dispatch' : 'Prep crew'}</button>
-              : cancel !== t.number ? <button className={styles.sub} onClick={() => confirm(t.number)}>Cancel</button>
+              : cancel !== t.number ? <div className={styles.buttons}>
+                <button className={styles.sub} aria-expanded={moving === t.number}
+                  onClick={() => setMoving(moving === t.number ? undefined : t.number)}>Move</button>
+                <button className={styles.sub} onClick={() => { setMoving(undefined); confirm(t.number) }}>Cancel</button>
+              </div>
               : <><button className={styles.sub} onClick={() => { airline.cancel(t.number); confirm(undefined) }}>
                 {refund ? 'Refund ' + money(refund) : 'Cancel trip'}</button>
                 <button className={styles.sub} onClick={() => confirm(undefined)}>Keep</button></>}
           </div>
+          {moving === t.number && state === 'scheduled' && <MoveTrip day={day} trip={t} airline={airline} close={() => setMoving(undefined)} />}
         </section>
       })}
     </div>

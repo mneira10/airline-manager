@@ -1,7 +1,7 @@
-import { airframes, codes, dailyContract, fareTypes, shippers, startingCash, tails, type Code } from '../data/network'
+import { airframes, codes, dailyContract, fareTypes, shippers, startingCash, tails, type Code, type Tail } from '../data/network'
 import { Shift, departure, type Job, type Role, type Speed } from './shift'
 import {
-  closeOfDay, dayLedger, earliest, interval, minute, opening, quote, repeatPlan, timetable,
+  closeOfDay, dayLedger, earliest, interval, minute, moveQuote, opening, quote, repeatPlan, timetable,
   type Day, type Request, type Trip,
 } from './network'
 
@@ -125,6 +125,16 @@ export class Airline {
     if (!count) return false
     this.bookings = [...draft.bookings]
     this.nextNumber = draft.nextNumber
+    this.publish()
+    return true
+  }
+
+  move(number: number, tail: Tail, start: number) {
+    const booking = this.bookings.find(t => t.number === number)
+    if (!booking || !tails.includes(tail)) return false
+    const offer = moveQuote(this.snapshot, booking, tail, start)
+    if (offer.error) return false
+    this.bookings = offer.bookings
     this.publish()
     return true
   }

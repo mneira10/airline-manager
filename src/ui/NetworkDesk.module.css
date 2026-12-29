@@ -193,7 +193,7 @@
 }
 .manifest section[data-highlight=true] { background: #fae3ad; box-shadow: inset 4px 0 #d38131 }
 .manifest section > div { display: flex; align-items: flex-start; flex-direction: column; gap: 3px }
-.manifest section > div:last-child { align-items: flex-end }
+.manifest section > div:nth-child(4) { align-items: flex-end }
 .manifest strong { font: var(--pixel); font-size: 19px }
 .manifest small { color: var(--soft) }
 .accounts { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 18px }
@@ -322,4 +322,26 @@
   .ticket .notice { margin-block: 9px }
   .ticket .breakdown { padding-top: 6px }
   .ticket .breakdown > div:not(.total) { padding-block: 2px }
+}
+.buttons { display: flex; gap: 6px }
+.move {
+  display: grid;
+  grid-template-columns: minmax(270px, .95fr) 1fr auto;
+  grid-column: 1 / -1;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  background: #f7e0ad;
+  padding: 10px;
+}
+.move .inputs { margin: 0 }
+.desk .sub:disabled { opacity: .55; background: #f6ebd1 }
+@media (max-width: 810px) {
+  .move { grid-template-columns: minmax(0, 1fr) auto }
+  .move .inputs { grid-column: 1 / -1 }
+}
+@media (max-width: 420px) {
+  .move { grid-template-columns: 1fr }
+  .move .inputs { display: grid; grid-template-columns: 1.6fr 1fr }
+  .move select { font-size: 11px }
 }

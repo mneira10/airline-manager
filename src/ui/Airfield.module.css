@@ -352,3 +352,4 @@
   .tickets .network { font-size: 15px; padding: 4px }
   .roster[aria-label=Fleet] button { padding: 4px; font-size: 14px; white-space: normal; height: 51px; width: 125px }
 }
+.result strong[data-loss=true] { color: #a83627 }

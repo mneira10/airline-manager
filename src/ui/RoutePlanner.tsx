@@ -4,14 +4,12 @@ import {
 } from '../data/network'
 import type { Airline, Operations } from '../simulation/airline'
 import {
-  closeOfDay, earliest, firstSlot, flightNumber, flightStatus, interval, minute, opening, phase, quote, timetable,
+  closeOfDay, firstSlot, flightNumber, flightStatus, minute, opening, phase, quote, slots, timetable,
 } from '../simulation/network'
 import { clockText } from '../simulation/shift'
 import { Shipment } from './Shipment'
 import { RouteMap } from './RouteMap'
 import styles from './NetworkDesk.module.css'
-
-const slots = Array.from({ length: (closeOfDay - earliest) / interval }, (_, i) => earliest + interval * i)
 
 function Plane({ tail }: { tail: Tail }) {
   const small = tail === 'HK-002'

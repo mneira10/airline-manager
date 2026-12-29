@@ -176,3 +176,23 @@ describe('dispatch decisions across days', () => {
     expect(game.getSnapshot().elapsed).toBe(departure)
   })
 })
+
+describe('moving a confirmed flight', () => {
+  it('keeps issued tickets, returns an unused lease and blocks conflicting or undersized aircraft', () => {
+    const game = ready()
+    game.book(extra)
+    const old = game.getSnapshot()
+    expect(game.move(1, 'HK-002', 300 * minute)).toBe(false)
+    expect(game.move(3, 'HK-001', earliest)).toBe(false)
+    expect(game.getSnapshot()).toBe(old)
+    expect(game.move(3, 'HK-001', 270 * minute)).toBe(true)
+    const changed = game.getSnapshot()
+    expect(changed.ledger.cash).toBe(old.ledger.cash + airframes['HK-002'].lease)
+    expect(changed.trips[1]).toMatchObject({ number: 3, out: 6, back: 6, tail: 'HK-001', start: 270 * minute })
+    game.book({ ...extra, tail: 'HK-003', destination: 'CTG' })
+    expect(game.move(5, 'HK-002', earliest)).toBe(false)
+    game.dispatch(false)
+    game.nextEvent()
+    expect(game.move(5, 'HK-003', 300 * minute)).toBe(false)
+  })
+})

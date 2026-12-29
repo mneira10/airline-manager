@@ -10,7 +10,7 @@ Airline Founder is the working title of a **single-player airline management gam
 
 ## Roadmap to the first playable
 
-This is a living design document. Update the plan as we see what actually works in the browser. The first review established the airport and its art direction. The current review covers phase 3.
+This is a living design document. Update the plan as we see what actually works in the browser. The first review established the airport and its art direction. The current build combines the morning shift with dispatch, a regional network, accounts and repeatable days. Passenger satisfaction and other disruptions remain open.
 
 | Phase | What we build | What we review |
 | --- | --- | --- |
@@ -20,7 +20,25 @@ This is a living design document. Update the plan as we see what actually works 
 | 4. The first departure | Add scheduling, the contract board, taxiing, takeoff, flight tracking, the regional map, landing and turnaround. | Can you follow one aircraft out and back and judge whether another job fits? |
 | 5. Make it a game | Add costs, revenue, passenger satisfaction, surprises, an end-of-day report and save/load. | Can you finish a profitable day, understand the result and resume the same company later? |
 
-### Current review · [The morning shift](https://airline-manager-ruby.vercel.app/play)
+### Current review · [A working airline](https://airline-manager-ruby.vercel.app/play)
+
+**Can we make a better plan than waiting for the family every time?** Open Routes & fleet, leave AF001 on Medellín and take the coffee delivery at 10:30 on the Caravan. The first return frees the plane at 10:20. The shipment reaches Medellín at 11:10. Waiting twenty minutes for three fares pushes the delivery to 11:20 and loses the $480 fee. The offer adds $270 in fares, $21 in handling and $30 in delay costs. With that shipment at risk, waiting cuts day profit by $261. Try another aircraft or move the shipment to protect the deadline.
+
+The [short playthrough](../README.md#a-first-day-to-try) covers the whole loop. These are provisional rules for this build.
+
+- **Region.** Every round trip starts in Armenia, stops at one destination and returns to El Edén. The selectable markets are Medellín (EOH), Bogotá (BOG), Cali (CLO), Cartagena (CTG), Bucaramanga (BGA) and Pasto (PSO). The map is an original pixel illustration with live flight positions. Armenia is the one detailed airport.
+- **Plan before paying.** The nine-seat HK-001 is owned. The six-seat HK-002 costs $380 per day and the 18-seat HK-003 costs $1,150. A lease starts with a booking and includes crew. Moving or canceling the last unused reservation returns its lease cost. Compare the same trip across planes before committing.
+- **The first departure.** Pick AF001’s route before dispatch. Six passengers have booked outbound and seven are booked home. A family of three offers to buy the remaining seats at the standard fare. Dispatch starts the operating day. The crew grid covers the opening service. Contract handling covers the rest. Only HK-001 uses the illustrated stand. Leased aircraft fly from other stands and appear on the map and schedule.
+- **Additional service.** Set a time and choose Saver, Standard or Flex. Lower fares attract more customers. Demand varies by day and falls as seats sell. Existing passengers keep their tickets if a service moves. Both legs and both 30-minute turns must fit. New bookings start at 08:30 or later, use 15-minute slots, require 15 minutes of notice and finish service by 20:00. Actual delays can run past that cutoff.
+- **Dispatch.** A late launch uses up gaps and pushes later flights on the same plane. Delays cost $3 a minute after a ten-minute allowance. Schedule previews changes to timing, capacity and lease costs. Next event advances the whole fleet to its next departure, arrival or completed turn and pauses.
+- **Freight.** A rotating daily offer pays for delivery by a deadline. Each crate uses one outbound seat. Missing the deadline forfeits the payment. The player can accept the offer with a passenger trip, move the booking or cancel before departure.
+- **Books.** The company starts with $15,000 and a $350,000 loan. Payroll, rent and interest total $295 daily. Leases debit immediately. Fares, delivery fees and operating costs settle on the return landing. The schedule shows trip contributions and a day forecast after fixed costs. Accounts itemizes actual cash flow, lifetime passengers, completed round trips and best day.
+- **Tomorrow.** Finish all turns to review the day. Add more work while there is time or start a new day. Yesterday’s extra passenger trips can be quoted again as a group with fresh demand. A checklist can fill open crew tasks without changing manual assignments. Daily leases and shipments expire.
+- **Saves.** The browser keeps one company in IndexedDB with a temporary local copy for unfinished writes. Reloading pauses the simulation. Export and import JSON from Accounts to move the save. Confirm before replacing the company.
+
+Review the trade-offs around full versus smaller planes, the usefulness of the schedule between departures and when the checklist should unlock. The old paper scenario below remains a design reference. The playable timings above take precedence.
+
+### The morning shift
 
 **Can you tell what is holding up the 08:00 to Medellín?** Start at 06:00 with six passengers booked on AF001. Crew plan is the single place to assign jobs. Open it from the crew bar, the flight card or the aircraft. Selecting a person on the apron or a portrait highlights that person's schedule and column. The check-in window, luggage cart and active fuel cart highlight their job rows.
 
@@ -42,22 +60,22 @@ Each person starts the next job automatically and walks straight to its station.
 
 **Try it.** Queue check-in then boarding for the founder, preflight for the pilot, and loading then refueling for ground crew. Swap the two ramp jobs and compare the estimates. Resume the clock and watch how the founder waits for the ramp to clear.
 
-Time runs at one game minute every two seconds at 1×. Use 3× and 8× to move ahead or pause to plan. A hidden tab suspends play. Reduced motion starts the game paused. A late crew can still finish. The clock stops when the last passenger boards, and the player can see the time margin and replay the shift. Takeoff, the late family decision, the return leg, finances and saving are still ahead.
+Time runs at one game minute every two seconds at 1×. Use 3× and 8× to move ahead or pause to plan. A hidden tab suspends play. Reduced motion starts the game paused. A late crew can still finish. When the last passenger boards, the clock waits for a choice. Dispatch, hold for the family or replay the morning while keeping the schedule.
 
 **First review · Morning in Armenia.** The approved scene features the parked Caravan, hangar, moving crew and simplified vegetation. Drag down to see the coffee farms. The [art guide](airfield-art.md) records the palette, scale and layering decisions.
 
-**How we iterate.** The PM reviews each small deployed milestone, gives feedback on the experience and sets product priorities. The engineering lead coordinates contributors when useful, integrates their changes, tests the result, manages merges and verifies the deployment. Each handoff includes a link, what to try, known limits and the next decision. Record material changes here so future work starts from the latest agreement.
+**How we iterate.** The PM reviews deployed milestones and sets product priorities. Engineering can continue through successive milestones while the PM is away. The engineering lead coordinates contributors when useful, integrates their changes, tests the result, manages merges and verifies the deployment. Each handoff includes a link, what to try, known limits and the next decision. Record material changes here so future work starts from the latest agreement.
 
 ## The first playable
 
-**Version 0.1 · The First Departure** covers one working day. The goal is to get the aircraft home and finish the day with an operating profit. The first playable includes the return trip and the financial consequences of the player's decisions.
+**Version 0.1 · The First Departure** originally targeted one working day. The scope has since grown to cover multiple planes, routes and days. The goal is to get the aircraft home and finish the day with an operating profit. The first playable includes the return trip and the financial consequences of the player's decisions.
 
 | Area | First playable |
 | --- | --- |
 | Home | One hand-built isometric airport inspired by El Edén in Armenia, Colombia (AXM). A hangar, office, check-in window, apron, taxiway and runway. |
-| Network | One destination in Medellín, proposed as Olaya Herrera (EOH). Show the away turnaround on the regional map. Only the home airport needs a detailed scene. |
+| Network | Six destinations from Armenia, with Olaya Herrera (EOH) in Medellín as the initial choice. Show away turns on the regional map. Only the home airport needs a detailed scene. |
 | Team | A visible, customizable founder, one pilot and one ground employee. Each can do one job at a time. |
-| Fleet | One high-wing, nine-passenger Cessna Caravan. Its location, availability, load and next assignment matter all day. |
+| Fleet | A high-wing, nine-passenger Cessna Caravan and two optional day leases. Location, availability, load and next assignment matter all day. |
 | Planning | Individual passenger flights, a small selection of one-off contracts and a timeline showing where the plane will be. |
 | Operations | Prepare the plane, assign people, board, depart, track the flight, turn it around and bring it back. |
 | Time | Real time with pause and adjustable speed. The player can plan while paused and skip quiet stretches by speeding up. |
@@ -232,7 +250,7 @@ Run the single-player game in the browser. The player can open the game without 
 Keep the following boundaries as the game grows. Create modules when they have real work to do.
 
 - `src/simulation/` owns game time, decisions, events and results. It can advance a whole day in a test without opening a browser.
-- `src/world/` draws the airport and map and translates camera input. It animates what the simulation says is happening. Closing the map should never interrupt a flight.
+- `src/world/` draws the airport and translates camera input. The regional map uses a canvas terrain layer and interactive markers in the UI. It animates what the simulation says is happening. Closing the map should never interrupt a flight.
 - `src/ui/` displays relevant changes and sends player actions to the game. A propeller spinning should never trigger a refresh of the finance report.
 - `src/data/` holds airport, aircraft and scenario definitions. `src/persistence/` saves and restores the company independently of graphics objects.
 

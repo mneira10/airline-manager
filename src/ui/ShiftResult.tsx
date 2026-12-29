@@ -39,7 +39,7 @@ export function ShiftResult({ airline, day, close, dismiss }: {
         <p>Six aboard. A family of three can make it if you wait 20 minutes. That’s {money(first.price * 3)} in extra fares.</p>
         <p>{affected.length ? affected.map(t => flightNumber(t.number) + ' slips to ' + clockText(t.depart)).join(', ') + '.'
           : 'Hold and the Caravan is free again at ' + clockText(held[0].free) + '.'} {missed && 'You’ll miss the delivery deadline. '}</p>
-        <p>Change in day profit <strong>{signed(extra)}</strong></p>
+        <p>Change in day profit <strong data-loss={extra < 0}>{signed(extra)}</strong></p>
         <button className={styles.primary} onClick={() => depart(false)}>Depart at {clockText(release)}</button>
         <button className={styles.primary} onClick={() => depart(true)}>Hold until {clockText(held[0].depart)}</button>
         <button className={styles.link} onClick={restart}>Play again</button>

@@ -8,6 +8,7 @@ export const interval = 15 * minute
 export const closeOfDay = 14 * 3600
 export const turn = 30 * minute
 export const earliest = departure + 2 * interval
+export const slots = Array.from({ length: (closeOfDay - earliest) / interval }, (_, i) => earliest + interval * i)
 export const roundSlot = (time: number) => Math.ceil(time / interval) * interval
 export const flightNumber = (n: number) => 'AF' + String(n).padStart(3, '0')
 
@@ -137,6 +138,43 @@ export type Day = {
   ledger: ReturnType<typeof dayLedger>
 }
 
+function timingError(day: Day, trip: Trip) {
+  const { tail, start } = trip
+  const conflict = day.trips.find(t => t.tail === tail && t.depart < trip.free && t.free > start)
+  return !Number.isSafeInteger(start) || start % interval ? 'Choose a 15-minute slot.'
+    : start < earliest ? 'Extra trips start at 08:30.'
+    : start < day.elapsed + interval ? 'Allow 15 minutes for dispatch.'
+    : start < day.trips[0].depart ? 'AF001 needs to depart first.'
+    : trip.free > closeOfDay ? 'Finish the home turnaround by 20:00.'
+    : conflict ? tail + ' is booked on ' + flightNumber(conflict.number) + ' from ' + clockText(conflict.depart) + ' to ' + clockText(conflict.free) + '.'
+    : null
+}
+
+// Keep the passengers, fare, shipment and both flight numbers. Removing the
+// old reservation first lets a later service recover time lost to that trip.
+export function moveQuote(day: Day, booking: Booking, tail: Tail, start: number) {
+  const release = day.trips[0].depart
+  const others = day.bookings.filter(b => b.number !== booking.number)
+  const remaining = timetable(others, release)
+  const changed = { ...booking, tail, start }
+  const bookings = day.bookings.map(b => b.number === booking.number ? changed : b)
+  const trips = timetable(bookings, release)
+  const now = day.operating ? day.elapsed : -1
+  const next = dayLedger(trips, now, day.openingCash)
+  const adjustment = next.leases - day.ledger.leases
+  const net = next.projected - day.ledger.projected
+  const trip = tripDetails(changed, start)
+  const need = Math.max(trip.back, trip.out + (trip.contract ? shippers[trip.contract].crates : 0))
+  const current = day.trips.find(t => t.number === booking.number)
+  const error = !current || current.number === 1 || current.depart <= now ? 'This flight cannot move.'
+    : start === current.start && tail === current.tail ? 'Choose another departure or aircraft.'
+    : need > airframes[tail].seats ? 'This booking needs at least ' + need + ' seats.'
+    : adjustment > 0 && next.cash < 0 ? 'Not enough cash for the day lease.'
+    : trip.contract && !trip.delivery ? 'Choose an earlier slot to meet the delivery deadline.'
+    : timingError({ ...day, trips: remaining }, trip)
+  return { bookings, adjustment, net, trip, error }
+}
+
 export function quote(day: Day, request: Request) {
   const { tail, start, contract } = request
   const shipper = contract && shippers[contract]
@@ -144,20 +182,14 @@ export function quote(day: Day, request: Request) {
   if (shipper) seats.out = Math.min(seats.out, airframes[tail].seats - shipper.crates)
   const booking = { ...request, ...seats, number: day.nextNumber }
   const trip = tripDetails(booking, start)
-  const conflict = day.trips.find(t => t.tail === tail && t.depart < trip.free && t.free > start)
   const lease = day.trips.some(t => t.tail === tail) ? 0 : airframes[tail].lease
-  const error = !Number.isSafeInteger(start) || start % interval ? 'Choose a 15-minute slot.'
-    : start < earliest ? 'Extra trips start at 08:30.'
-    : start < day.elapsed + interval ? 'Allow 15 minutes for dispatch.'
-    : start < day.trips[0].depart ? 'AF001 needs to depart first.'
-    : trip.free > closeOfDay ? 'Finish the home turnaround by 20:00.'
-    : conflict ? tail + ' is booked on ' + flightNumber(conflict.number) + ' from ' + clockText(conflict.depart) + ' to ' + clockText(conflict.free) + '.'
-    : contract && (contract !== dailyContract(day.day) || shipper?.destination !== request.destination) ? 'This shipment needs a different route.'
+  const error = timingError(day, trip) ?? (
+    contract && (contract !== dailyContract(day.day) || shipper?.destination !== request.destination) ? 'This shipment needs a different route.'
     : contract && day.bookings.some(b => b.contract) ? 'Shipment already assigned.'
     : shipper && !trip.delivery ? 'Deliver by ' + clockText(shipper.deadline * minute) + ' to earn the fee.'
     : !contract && !seats.out && !seats.back ? 'No more demand at this fare today.'
     : lease > 0 && day.ledger.cash < lease ? 'Not enough cash for the day lease.'
-    : null
+    : null)
   return { booking, trip, lease, error, net: trip.profit - lease }
 }
 
