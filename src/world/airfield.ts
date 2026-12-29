@@ -7,10 +7,14 @@ import { walk } from './walk'
 export type Field = Awaited<ReturnType<typeof mountAirfield>>
 
 export async function mountAirfield(canvas: HTMLCanvasElement, onZoom: (value: number) => void) {
-  const [scenery, caravan] = await Promise.all([
-    Assets.load<Texture>('/airport/valley.png'),
-    Assets.load<Texture>('/airport/caravan.png'),
-  ])
+  const [valley, aircraft] = ['/airport/valley.png', '/airport/caravan.png']
+  const textures = await Assets.load<Texture>([valley, aircraft], {
+    strategy: 'retry',
+    retryCount: 2,
+    retryDelay: 500,
+  })
+  const scenery = textures[valley]
+  const caravan = textures[aircraft]
   scenery.source.scaleMode = caravan.source.scaleMode = 'nearest'
   const app = new Application()
   await app.init({

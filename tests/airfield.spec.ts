@@ -56,3 +56,15 @@ test('portrait starts framed, with motion optional and controls in reach', async
   await expect(zoomOut).toBeDisabled()
   await expect(page.locator('canvas')).toHaveCSS('width', '844px')
 })
+
+test('recovers from a temporary failure loading the aircraft', async ({ page }) => {
+  let requests = 0
+  await page.route('**/airport/caravan.png', route => {
+    requests++
+    if (requests === 1) return route.fulfill({ status: 503 })
+    return route.continue()
+  })
+  await page.goto('/play')
+  await expect(page.getByRole('button', { name: 'Pause animation' })).toBeVisible({ timeout: 15000 })
+  expect(requests).toBe(2)
+})
