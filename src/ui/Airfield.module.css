@@ -1,7 +1,17 @@
 @import '@fontsource/pixelify-sans/latin-700.css';
 @import '@fontsource/ibm-plex-mono/latin-600.css';
 
+/* Use the ledger's digits and symbols even in mixed labels like “Hold until 08:20”. */
+@font-face {
+  font-family: 'IBM Plex Mono Numbers';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0024-0025, U+002B-002C, U+002E-003A, U+00D7, U+2212;
+}
+
 .airfield {
+  --display-family: 'IBM Plex Mono Numbers', 'Pixelify Sans', monospace;
   --ink: #102734;
   --cream: #ffefcb;
   --gold: #ffc24d;
@@ -10,7 +20,7 @@
   inset: 0;
   overflow: hidden;
   color: var(--cream);
-  font: 700 22px 'Pixelify Sans', monospace;
+  font: 700 22px var(--display-family);
   user-select: none;
 }
 
@@ -79,7 +89,7 @@
   text-align: center;
 }
 .speed button {
-  font: 700 18px 'Pixelify Sans', monospace;
+  font: 700 18px var(--display-family);
   flex: 1;
   height: 40px;
   color: var(--cream);
@@ -238,7 +248,7 @@
 .result p { margin-top: 8px; line-height: 1.45 }
 .panel .primary {
   background: var(--gold); color: var(--ink); margin-top: 16px; width: 100%; padding: 10px;
-  font: 700 19px 'Pixelify Sans', monospace; border: 2px solid var(--ink); border-radius: 4px;
+  font: 700 19px var(--display-family); border: 2px solid var(--ink); border-radius: 4px;
 }
 .message {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; text-align: center;

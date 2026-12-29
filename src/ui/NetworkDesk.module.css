@@ -2,7 +2,7 @@
   --paper: #fff1d1;
   --line: #dfc99e;
   --soft: #485957;
-  --pixel: 700 21px/1.15 'Pixelify Sans', monospace;
+  --pixel: 700 21px/1.15 var(--display-family);
   --pad: 18px;
   color: var(--cream);
   font: var(--mono);

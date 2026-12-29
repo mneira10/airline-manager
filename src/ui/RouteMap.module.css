@@ -7,7 +7,7 @@
   isolation: isolate;
   background: #388eae;
   color: #fff4ce;
-  font: 700 16px/1 'Pixelify Sans', monospace;
+  font: 700 16px/1 var(--display-family);
   user-select: none;
 }
 .map > canvas, .routes, .aircraft {
