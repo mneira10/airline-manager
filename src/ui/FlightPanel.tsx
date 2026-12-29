@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react'
 import {
-  clockText, departure, jobs, locked, roles, staff, tasks,
+  clockText, departure, jobs, locked, staff, tasks,
   type Job, type Role, type Shift, type Snapshot,
 } from '../simulation/shift'
 import styles from './Airfield.module.css'
@@ -61,7 +62,6 @@ export function giveOrder(shift: Shift, role: Role, job: Job) {
 function detail(state: Snapshot, job: Job, role?: Role) {
   const { status, owner, queuedBy, progress } = state.work[job]
   if (status === 'done') return 'Complete'
-  if (role && !tasks[job].crew.includes(role)) return tasks[job].requirement
   if (queuedBy) {
     if (role && role !== queuedBy) return 'Move from ' + staff[queuedBy].name
     const index = state.queues[queuedBy].indexOf(job)
@@ -69,7 +69,7 @@ function detail(state: Snapshot, job: Job, role?: Role) {
     const when = !after || locked(job, state.work) ? 'after prep' : 'after ' + shortNames[after]
     return (role ? 'Queued' : staff[queuedBy].name) + ' · ' + when
   }
-  if (locked(job, state.work)) return 'Waits for all four jobs'
+  if (locked(job, state.work)) return role ? 'Waits for all four jobs' : tasks[job].requirement + ' · After prep'
   if (owner) {
     if (role && role !== owner) return 'Take over from ' + staff[owner].name.toLowerCase()
     if (status === 'walking') return staff[owner].name + ' on the way'
@@ -93,10 +93,14 @@ export function FlightPanel({ shift, state, panel, setPanel, portraits, openPlan
 }) {
   const role = panel.type === 'crew' ? panel.role : undefined
   const task = panel.type === 'task' && state.work[panel.job].status !== 'done' ? panel.job : undefined
-  const owner = task && (state.work[task].owner ?? state.work[task].queuedBy)
+  const list = role ? jobs.filter(job => tasks[job].crew.includes(role)) : jobs
+  const expanded = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (task) expanded.current?.scrollIntoView({ block: 'nearest' })
+  }, [task])
   const active = role ? state.assigned[role] : null
   const title = state.done ? 'Ready for departure' : panel.type === 'restart' ? 'Restart morning?'
-    : role ? staff[role].name : task ? tasks[task].name : 'Flight prep'
+    : role ? staff[role].name : 'Flight prep'
   const close = () => setPanel(null)
   function assign(person: Role, job: Job) {
     giveOrder(shift, person, job)
@@ -113,7 +117,7 @@ export function FlightPanel({ shift, state, panel, setPanel, portraits, openPlan
     <section className={styles.panel} aria-label={title}>
       <header>
         <div>
-          <small>{role ? (active ? 'ON DUTY' : 'ASSIGN A TASK') : 'AF001 · 6 PASSENGERS'}</small>
+          <small>{role ? (active ? 'ON DUTY' : 'QUALIFIED JOBS') : 'AF001 · 6 PASSENGERS'}</small>
           <h2>{title}</h2>
         </div>
         <button aria-label="Close panel" className={styles.close} onClick={close}>×</button>
@@ -127,53 +131,53 @@ export function FlightPanel({ shift, state, panel, setPanel, portraits, openPlan
         <p>Reset all five jobs and return to 06:00?</p>
         <button className={styles.primary} onClick={restart}>Restart shift</button>
         <button className={styles.link} onClick={() => setPanel({ type: 'flight' })}>Keep playing</button>
-      </div> : task ? <>
+      </div> : <>
         <div className={styles.rows}>
-          {roles.map(person => {
-            const eligible = tasks[task].crew.includes(person)
-            const busy = person === owner
-            return <button key={person} className={styles.row} disabled={!eligible || busy}
-              onClick={() => assign(person, task)}>
-              <img className={styles.face} src={portraits[person]} alt="" />
-              <span>{staff[person].name}
-                <small>{!eligible ? tasks[task].requirement : busy ? 'Already assigned'
-                  : orderDetail(state, person, task)}</small>
-              </span>
-              {eligible && !busy && <b>{orderLabel(state, person, task)}</b>}
-            </button>
-          })}
-        </div>
-        {owner && <button className={styles.link} onClick={() => {
-          giveOrder(shift, owner, task)
-          setPanel({ type: 'flight' })
-        }}>{state.work[task].owner ? 'Unassign' : 'Remove from queue ·'} {staff[owner].name}</button>}
-        <button className={styles.link} onClick={() => setPanel({ type: 'flight' })}>← Flight prep</button>
-      </> : <>
-        <div className={styles.rows}>
-          {jobs.map(job => {
-            const { status, remaining } = state.work[job]
+          {list.map(job => {
+            const { status, remaining, owner, queuedBy } = state.work[job]
             const complete = status === 'done'
-            const blocked = !!role && !tasks[job].crew.includes(role)
             const current = active === job
-            const queued = role && state.work[job].queuedBy === role
-            const action = role && (active || state.work[job].queuedBy || locked(job, state.work))
+            const queued = role && queuedBy === role
+            const opened = task === job
+            const action = role && (active || queuedBy || locked(job, state.work))
               ? orderLabel(state, role, job) : null
-            return <button key={job} className={styles.row} disabled={blocked || complete}
-              data-state={complete ? 'complete' : current ? 'current' : queued ? 'queued' : ''}
-              onClick={() => {
-                if (!role) setPanel({ type: 'task', job })
-                else if (current) shift.release(role)
-                else if (queued) shift.cancel(job)
-                else assign(role, job)
-              }}>
-              <Glyph icon={complete ? 'done' : job} />
-              <span>{tasks[job].name}<small>{detail(state, job, role)}</small></span>
-              {!complete && <b>{!blocked && action ? action : Math.ceil(remaining / 60) + ' min'}</b>}
-            </button>
+            return <div key={job} ref={opened ? expanded : null}>
+              <button className={styles.row} disabled={complete}
+                aria-expanded={!role && !complete ? opened : undefined}
+                data-state={complete ? 'complete' : current ? 'current' : queued ? 'queued' : ''}
+                onClick={() => {
+                  if (!role) setPanel(opened ? { type: 'flight' } : { type: 'task', job })
+                  else if (current || queued) giveOrder(shift, role, job)
+                  else assign(role, job)
+                }}>
+                <Glyph icon={complete ? 'done' : job} />
+                <span>{tasks[job].name}<small>{detail(state, job, role)}</small></span>
+                {!complete && <b>{action ?? Math.ceil(remaining / 60) + ' min'}</b>}
+                {!role && !complete && <span className={styles.disclosure} aria-hidden="true">{opened ? '−' : '+'}</span>}
+              </button>
+              {opened && <section className={styles.choices} aria-label={tasks[job].name}>
+                {tasks[job].crew.map(person => {
+                  const here = person === owner || person === queuedBy
+                  return <button key={person} className={styles.row} data-here={here}
+                    aria-label={here ? orderLabel(state, person, job) + ' ' + staff[person].name : undefined}
+                    onClick={() => {
+                      if (!here) return assign(person, job)
+                      giveOrder(shift, person, job)
+                      setPanel({ type: 'flight' })
+                    }}>
+                    <img className={styles.face} data-role={person} src={portraits[person]} alt="" />
+                    <span>{staff[person].name}
+                      <small>{here ? owner ? 'On duty' : 'Queued' : orderDetail(state, person, job)}</small>
+                    </span>
+                    <b>{orderLabel(state, person, job)}</b>
+                  </button>
+                })}
+              </section>}
+            </div>
           })}
         </div>
         {role ? <button className={styles.link} onClick={openPlan}>
-          {active || state.queues[role].length ? 'View & reorder in Crew plan' : 'Open crew plan'}
+          Compare everyone in Crew plan
         </button>
           : <button className={styles.link} onClick={() => setPanel({ type: 'restart' })}>Restart morning</button>}
       </>}

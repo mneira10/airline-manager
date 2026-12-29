@@ -184,6 +184,9 @@
   box-shadow: 0 4px #0a162578;
 }
 .panel header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -297,7 +300,7 @@
   .camera { bottom: var(--bottom) }
   .camera button { width: 37px; height: 38px }
   .panel { top: var(--top); bottom: auto; max-height: calc(100% - var(--top) - var(--bottom) - 58px) }
-  .panel header { padding-block: 5px; position: sticky; top: 0 }
+  .panel header { padding-block: 5px }
   .rows .row { min-height: 45px; padding-block: 6px }
 }
 
@@ -330,4 +333,21 @@
 }
 @media (max-height: 560px) and (min-width: 500px) {
   .airfield .planToggle { bottom: calc(var(--bottom) + 58px); font-size: 15px; height: 38px }
+}
+
+.rows .row[aria-expanded] { gap: 7px; padding-inline: 10px }
+.rows .row[aria-expanded=true] { background: #ffe094 }
+.disclosure { font: 700 19px/1 monospace; color: #1c585d }
+.choices { background: #fcf6e4; border-left: 5px solid #dbac51 }
+.choices .row { font-size: 16px; min-height: 49px; padding: 6px 12px }
+.choices .face { width: 34px; height: 34px }
+.choices [data-here=true] b { color: #923d34 }
+.panel { scroll-padding-top: 70px }
+@media (max-height: 700px) {
+  .panel { scroll-padding-top: 57px }
+  .panel header { padding-block: 5px }
+  .panel h2 { font-size: 20px }
+  .rows .row { min-height: 46px; padding-block: 4px }
+  .choices .row { min-height: 43px; padding-block: 3px }
+  .panel .link { padding-block: 9px }
 }

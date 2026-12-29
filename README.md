@@ -15,11 +15,15 @@ You can also select the check-in window, baggage cart or active fuel cart.
 Boarding starts after check-in, preflight, loading and refueling.
 The shift ends when the Caravan is ready, even if you run late.
 
-Open **Crew plan** above the crew portraits to see everyone on one timeline.
-Pick a job, then pick a person. Busy crew start the next job automatically.
-You can queue boarding early. It waits for all four other jobs to finish.
-Select any planned job to move it earlier, transfer it or remove it. The
-estimated ready time includes walking and appears once all jobs have a plan.
+Open **Crew plan** above the portraits. Each job has a row and each crew
+member has a column. Select **Assign** to start a job or **Queue** to add it
+after the person's current work. A dash means that person cannot do the job.
+Boarding waits for all four other jobs to finish.
+
+The timeline shows who works in parallel. Use the up arrow beside a queued
+job to move it earlier. Select **Move here** or **Take over** to change who
+does the work. The × on an assignment removes it. Once every job has a plan,
+the board estimates the ready time, including walking.
 
 Pause to plan and reassign crew. Progress carries over when someone takes
 over a job. At 1×, a game minute takes two seconds. Use 3× or 8× to speed up

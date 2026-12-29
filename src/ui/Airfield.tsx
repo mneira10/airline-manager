@@ -175,7 +175,7 @@ export function Airfield() {
         </div>
 
         {planning ? <CrewPlan portraits={field.portraits} state={state} shift={shift} close={() => setPanel(null)} />
-          : panel && <FlightPanel portraits={field.portraits} key={panel.type} panel={panel} setPanel={setPanel} shift={shift} state={state}
+          : panel && <FlightPanel portraits={field.portraits} key={panel.type === 'task' ? 'flight' : panel.type} panel={panel} setPanel={setPanel} shift={shift} state={state}
               openPlan={() => setPanel({ type: 'plan' })} />}
       </>}
     </main>

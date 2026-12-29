@@ -1,32 +1,32 @@
 .frame {
   position: absolute;
-  inset: calc(var(--top) + 117px) var(--right) calc(var(--bottom) + 82px) var(--left);
+  inset: calc(var(--top) + 116px) var(--right) calc(var(--bottom) + 80px) var(--left);
   display: grid;
   place-items: center;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   pointer-events: none;
 }
 .plan {
   --line: #dfcda8;
-  --names: 175px;
-  --pad: 18px;
-  width: min(790px, 100%);
+  --names: 176px;
+  --pad: 16px;
+  width: min(786px, 100%);
   max-height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scroll-padding-top: 70px;
   border: 3px solid var(--ink);
   border-radius: 8px;
   color: var(--ink);
   background: #fff1d1;
-  box-shadow: 0 5px #0a162578, 0 12px 70px #10273466;
+  box-shadow: 0 5px #0a162578, 0 8px 26px #10273444;
   pointer-events: auto;
-  font-size: 18px;
+  font-size: 17px;
 }
 .plan [data-job=checkIn] { --accent: #238c83 }
 .plan [data-job=inspection] { --accent: #347db0 }
-.plan [data-job=fuel] { --accent: #da8521 }
+.plan [data-job=fuel] { --accent: #d37b14 }
 .plan [data-job=baggage] { --accent: #c6505c }
 .plan [data-job=boarding] { --accent: #8754af }
 .plan header {
@@ -36,13 +36,13 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 11px var(--pad);
+  padding: 8px var(--pad);
   box-shadow: var(--shadow);
   background: var(--roof);
   color: var(--cream);
 }
 .plan header small { color: var(--gold); letter-spacing: .04em }
-.plan h2 { font-size: 26px; line-height: 1.2 }
+.plan h2 { font-size: 24px; line-height: 1.2 }
 .estimate {
   margin-left: auto;
   font: var(--mono);
@@ -54,9 +54,9 @@
 .plan .close {
   height: 38px;
   width: 38px;
-  background: #285261;
   border: 2px solid var(--ink);
   border-radius: 4px;
+  background: #285261;
   font: 600 25px monospace;
   text-align: center;
 }
@@ -68,106 +68,161 @@
   align-items: center;
   border-bottom: 2px solid var(--line);
 }
-.scale { padding: 13px 0 7px; color: #425769 }
+.scale { padding: 8px 0 4px; color: #425769 }
 .scale > div { display: flex; justify-content: space-between }
-.lane { padding: 12px 0 9px }
+.lane { padding: 7px 0 5px }
 .lane:last-child { border-bottom: 0 }
-.person { display: flex; align-items: center; gap: 8px; font-size: 17px }
-.person small, .editor small, .steps small { color: #425769; margin-top: 3px; font-size: 11px }
-.person small { color: #1c585d }
+.person { display: flex; align-items: center; gap: 8px }
+.person img { width: 39px; height: 39px }
+.person small, .steps small, .board small { color: #425769; font-size: 11px }
+.person small { color: #1c585d; margin-top: 2px }
 .sequence { min-width: 0; position: relative }
 .track {
   position: relative;
-  height: 12px;
+  height: 9px;
   border-radius: 2px;
   background: repeating-linear-gradient(90deg, #d7c6a2 0 2px, transparent 2px 25%), #ecdfc1;
   box-shadow: inset 0 2px #10273415;
 }
-.bar { position: absolute; top: 0; background: var(--accent); height: 12px; box-shadow: inset 0 -3px #10273433; border-right: 1px solid #ffefcb }
-.track i { position: absolute; pointer-events: none; z-index: 1; top: -3px; height: 18px; width: 3px; background: var(--ink) }
-.steps, .steps button, .actions, .actions button, .subtitle { display: flex; align-items: center }
-.steps { gap: 4px; flex-wrap: wrap; min-height: 45px; margin-top: 4px }
-.steps button { font-size: 17px; gap: 5px }
-.steps button > span:last-child { padding: 3px 5px; border-radius: 4px }
+.bar { position: absolute; top: 0; background: var(--accent); height: 9px; box-shadow: inset 0 -2px #10273433; border-right: 1px solid #ffefcb }
+.track i { position: absolute; pointer-events: none; z-index: 1; top: -2px; height: 13px; width: 3px; background: var(--ink) }
+.steps, .step { display: flex; align-items: center; gap: 4px }
+.steps { flex-wrap: wrap; min-height: 37px; margin-top: 3px }
+.steps .skills { line-height: 1.4 }
+.steps .skills b { font-size: 10px; text-transform: uppercase; color: #267275; margin-right: 4px }
+.steps .earlier {
+  padding-inline: 6px;
+  height: 30px;
+  background: #ffdc87;
+  color: var(--ink);
+  border: 2px solid #765329;
+  border-radius: 4px;
+  box-shadow: inset 0 -2px #10273422;
+  text-align: center;
+  font: 700 15px monospace;
+}
+.earlier span { font: var(--mono); font-size: 11px }
+.steps .earlier:hover { background: var(--gold) }
+.steps .job { padding: 1px 4px; font-size: 16px; line-height: 1.1; border-radius: 4px }
 .steps i { display: inline-block; background: var(--accent); width: 9px; height: 9px; margin-right: 5px }
-.steps button:hover .bar, .steps button[aria-pressed=true] .bar { outline: 2px solid var(--ink) }
-.steps button:hover > span:last-child, .steps button[aria-pressed=true] > span:last-child { background: #ffdb81 }
-.steps small { margin-top: 0 }
+.job:hover .bar { outline: 2px solid var(--ink) }
+.steps .job:hover { background: #ffdb81 }
 .plan button:focus-visible { outline: 3px solid #158485; outline-offset: -2px }
-.editor {
-  padding: 13px var(--pad) 16px;
-  border-top: 2px solid var(--line);
+
+.board {
+  border-top: 2px solid #c6b88f;
   background: #f2e5c9;
-  min-height: 108px;
+  padding: 3px var(--pad) 9px;
 }
-.subtitle { justify-content: space-between; font-size: 18px; gap: 6px }
-.subtitle button { color: #185766; text-decoration: underline; font: var(--mono); padding: 4px 8px }
-.actions { flex-wrap: wrap; gap: 6px; margin-top: 8px }
-.actions button {
-  flex-direction: column;
+.board table { width: 100%; table-layout: fixed; border-spacing: 0; text-align: center }
+.board th, .board td { padding: 3px 4px; font-weight: 700 }
+.board thead th { padding-block: 6px }
+.board th:first-child { width: 29%; text-align: left; padding-left: 0 }
+.board tbody th, .board td { border-top: 1px solid #d8c9a6 }
+.role, .task, .key { display: flex; align-items: center; gap: 8px }
+.role { justify-content: center }
+.role img { width: 28px; height: 28px }
+.task svg { width: 19px; height: 19px; color: var(--accent); flex-shrink: 0 }
+.task small { margin-left: auto; margin-right: 9px; white-space: nowrap }
+.unavailable { color: #9f8f70; font: var(--mono) }
+.finished { color: #326657; font: var(--mono) }
+.board tr[data-complete=true] .task, .board tr[data-complete=true] svg { color: #326657 }
+.board button {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  padding: 6px 11px;
-  border: 2px solid var(--ink);
-  border-radius: 5px;
-  min-height: 40px;
-  background: #fff6dc;
-  box-shadow: inset 0 -3px #10273420, 0 2px #10273426;
+  gap: 6px;
+  width: 100%;
+  min-height: 35px;
   font-size: 16px;
+  background: #fffae9;
+  color: #17494d;
+  border: 2px solid #466260;
+  border-radius: 5px;
+  box-shadow: inset 0 -3px #1027341f;
 }
-.actions [data-job] { flex-direction: row; gap: 6px }
-.actions svg { width: 18px; height: 18px; color: var(--accent) }
-.actions [data-remove=true] { color: #913545 }
-.actions button:hover { background: #ffdb81 }
-@media (min-width: 1100px) {
-  .frame { inset-block: calc(var(--top) + 64px) calc(var(--bottom) + 74px) }
+.board button[data-state=current] { color: #fff6dc; background: #1b6460; border-color: #103f42 }
+.board button[data-state=queued] { color: #593d17; background: #ffdd87; border-color: #75542e }
+.board button span { font: 700 15px monospace }
+.board button:hover { background: #ffcb5d; color: var(--ink); border-color: var(--ink) }
+.board button[aria-pressed=true]:hover { background: #ffcbb1; color: #732d25 }
+.board button:focus { outline: 2px solid var(--ink); outline-offset: 1px }
+.board tr:focus-within, .board tbody tr:hover { background: #fff1d1 }
+.key { justify-content: space-between; margin-top: 5px }
+@media (max-height: 825px) {
+  .frame { inset-block-end: var(--bottom) }
+}
+@media (min-width: 1240px) {
+  .frame { inset-block: var(--top) calc(var(--bottom) + 76px) }
+  .plan { width: min(786px, 100% - 492px) }
 }
 @media (max-width: 760px) {
-  .plan { --pad: 12px; --names: 115px }
-  .person { flex-direction: column; align-items: flex-start; font-size: 15px; gap: 3px }
-  .person img { height: 32px; width: 32px }
-  .steps { gap: 3px }
-  .steps button { font-size: 15px; gap: 3px }
-  .steps small, .person small { font-size: 10px }
-  .steps button > span:last-child { padding-inline: 2px }
-  .actions button { font-size: 15px; padding: 6px 8px }
+  .plan { font-size: 15px; --pad: 10px; --names: 116px }
+  .person img { display: none }
+  .role img { width: 23px; height: 23px }
+  .board button { font-size: 14px }
+  .task { gap: 4px }
+  .task small { margin-right: 0 }
 }
 @media (max-width: 680px) {
-  .frame { inset-block: calc(var(--top) + 104px) calc(var(--bottom) + 95px) }
-  .plan { --names: 94px; --pad: 10px }
-  .plan header { gap: 6px; padding-block: 8px }
+  .frame { inset-block: calc(var(--top) + 104px) var(--bottom) }
+  .plan { --names: 97px; --pad: 8px; font-size: 14px }
+  .plan header { gap: 6px; padding-block: 6px }
   .plan h2 { font-size: 21px }
   .estimate { font-size: 11px }
   .estimate strong { display: block; font-size: 16px }
-  .plan header small { font-size: 10px }
-  .scale small { font-size: 10px }
-  .scale { padding-block: 10px 6px }
-  .lane { padding: 9px 0 }
-  .person { font-size: 14px }
-  .person img { display: none }
-  .subtitle { font-size: 16px }
-  .editor { min-height: 90px; padding-block: 10px 13px }
-  .actions button { flex-grow: 1 }
+  .plan header small, .scale small, .board small, .steps small, .person small { font-size: 10px }
+  .lane { padding: 6px 0 4px }
+  .steps, .step { gap: 3px }
+  .steps .job { font-size: 14px; padding-inline: 1px }
+  .earlier span { display: none }
+  .board th, .board td { padding: 2px }
+  .board th:first-child { width: 27% }
+  .board button { min-height: 38px; gap: 3px }
+  .role { gap: 4px }
+  .role img { display: none }
+  .task { display: block }
+  .task svg { display: none }
+  .task span::before { content: ''; display: inline-block; background: var(--accent); width: 7px; height: 7px; margin-right: 4px }
+  .task small { margin-left: 11px }
+  .key { gap: 2px }
 }
-@media (max-width: 359px) {
-  .plan { --names: 83px; --pad: 8px }
-  .person { font-size: 13px }
+@media (max-width: 389px) {
+  .plan { font-size: 13px; --pad: 6px; --names: 85px }
+  .board button { font-size: 13px; gap: 2px }
+  .steps .job { font-size: 13px }
+  .steps .earlier { width: 26px; padding: 0 }
+  .step, .steps { gap: 2px }
+  .key small { font-size: 9px }
 }
-@media (max-height: 680px) {
-  .frame { inset-block-end: var(--bottom) }
+@media (max-width: 680px) and (max-height: 700px) {
+  .plan header { padding-block: 4px }
+  .board thead th { padding-block: 3px }
+  .lane { padding-block: 4px 2px }
+  .steps { min-height: 32px; margin-top: 2px }
+  .board button { min-height: 36px }
 }
-@media (max-height: 560px) and (min-width: 500px) {
+@media (min-width: 500px) and (max-height: 560px) {
   .frame { inset-block-start: calc(var(--top) + 58px) }
-  .plan { --names: 117px; --pad: 9px }
-  .plan header { padding-block: 5px }
-  .plan header small, .person img { display: none }
+  .frame { bottom: var(--bottom) }
+  .plan { --names: 94px; --pad: 8px; font-size: 14px; width: min(100%, 1000px) }
+  .plan header { padding-block: 4px }
   .plan h2 { font-size: 20px }
-  .person { gap: 0; font-size: 15px }
-  .scale { padding-block: 6px 4px }
-  .lane { padding-block: 4px }
-  .steps { min-height: 30px; margin-top: 2px }
-  .steps button > span:last-child { padding-block: 0 }
-  .track, .bar { height: 8px }
-  .track i { height: 14px }
-  .steps button { font-size: 15px }
-  .editor { min-height: 60px; padding-block: 6px 9px }
+  .earlier span { display: none }
+  .plan header small, .person img, .role img { display: none }
+  .lane { padding-block: 5px }
+  .steps .job { font-size: 14px }
+  .board th, .board td { padding: 2px }
+  .board button { min-height: 33px; font-size: 14px }
+  .key small { font-size: 9px }
+}
+@media (max-height: 560px) and (min-width: 760px) {
+  .body { display: grid; grid-template-columns: 48% 52% }
+  .board { border-top: 0; border-left: 2px solid #c6b88f }
+  .task { display: block }
+  .task svg { display: none }
+  .task small { margin: 0; font-size: 10px }
+  .board thead th { padding-block: 3px }
+  .lane { padding: 8px 0 }
+  .role { line-height: 1.05 }
 }

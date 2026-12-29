@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import {
   clockText, departure, jobs, locked, roles, staff, tasks,
   type Job, type Role, type Shift, type Snapshot,
@@ -13,10 +13,8 @@ export function CrewPlan({ shift, state, portraits, close }: {
   portraits: Record<Role, string>
   close: () => void
 }) {
-  const editor = useRef<HTMLDivElement>(null)
-  const [selected, select] = useState<Job | null>(null)
+  const board = useRef<HTMLTableElement>(null)
   const { work, assigned, queues, elapsed } = state
-  const editing = selected && work[selected].status !== 'done' ? selected : null
   const open = jobs.filter(job => !work[job].owner && !work[job].queuedBy && work[job].status !== 'done')
   const forecast = shift.forecast()
   const ready = forecast.boarding?.end
@@ -26,12 +24,12 @@ export function CrewPlan({ shift, state, portraits, close }: {
   const interval = Math.ceil((finish - start) / (4 * halfHour)) * halfHour
   const scaled = (seconds: number) => seconds / (4 * interval) * 100 + '%'
 
-  useEffect(() => {
-    if (editing) editor.current?.scrollIntoView({ block: 'nearest' })
-  }, [editing])
-
-  function toggle(job: Job) {
-    select(editing === job ? null : job)
+  function showAssignment(job: Job) {
+    const cell = board.current?.querySelector<HTMLButtonElement>(
+      '[data-job="' + job + '"] [aria-pressed="true"]',
+    )
+    cell?.focus({ preventScroll: true })
+    cell?.scrollIntoView({ block: 'nearest' })
   }
 
   return (
@@ -48,83 +46,110 @@ export function CrewPlan({ shift, state, portraits, close }: {
           <button className={styles.close} aria-label="Close crew plan" onClick={close}>×</button>
         </header>
 
-        <div className={styles.schedule}>
-          <div className={styles.scale}>
-            <small>CREW</small>
-            <div>{[0, 1, 2, 3, 4].map(i =>
-              <small key={i}>{clockText(start + i * interval)}</small>)}</div>
-          </div>
-          {roles.map(role => {
-            const current = assigned[role]
-            const plan = current ? [current, ...queues[role]] : queues[role]
-            const status = current ? work[current].status === 'walking' ? 'Walking' : 'On duty'
-              : plan.length ? 'Waiting' : 'Available'
-            return <div key={role} role="group" aria-label={staff[role].name + ' plan'} className={styles.lane}>
-              <div className={styles.person}>
-                <img src={portraits[role]} alt="" className={ui.face} data-role={role} />
-                <span>{staff[role].name}<small>{status}</small></span>
-              </div>
-              <div className={styles.sequence}>
-                <div className={styles.track} aria-hidden="true">
-                  <i style={{ left: scaled(elapsed - start) }} />
-                </div>
-                <div className={styles.steps}>
-                  {!plan.length && <small>No jobs planned</small>}
-                  {plan.map((job, i) => {
-                    const slot = forecast[job]
-                    const timing = !slot ? 'After prep' : job === current
-                      ? 'Until ' + clockText(slot.end) : clockText(slot.start) + '–' + clockText(slot.end)
-                    return <button key={job} data-job={job} aria-pressed={editing === job}
-                      aria-label={tasks[job].name + (job === current ? ', now, ' : ', queued, ') + timing}
-                      onClick={() => toggle(job)}>
-                      {slot && <span className={styles.bar} style={{
-                        left: scaled(slot.start - start), width: scaled(slot.end - slot.start),
-                      }} />}
-                      {i > 0 && <span aria-hidden="true">→</span>}
-                      <span><i />{shortNames[job]}<small>{timing}</small></span>
-                    </button>
-                  })}
-                </div>
-              </div>
+        <div className={styles.body}>
+          <div className={styles.schedule}>
+            <div className={styles.scale}>
+              <small>CREW</small>
+              <div>{[0, 1, 2, 3, 4].map(i =>
+                <small key={i}>{clockText(start + i * interval)}</small>)}</div>
             </div>
-          })}
-        </div>
-
-        {editing ? <div className={styles.editor} ref={editor}>
-          <div className={styles.subtitle}>
-            <strong>{tasks[editing].name} · {Math.ceil(work[editing].remaining / 60)} min</strong>
-            <button onClick={() => select(null)}>Back</button>
-          </div>
-          {locked(editing, work) && <small>Waits for {jobs.filter(id => id !== editing && work[id].status !== 'done')
-            .map(job => shortNames[job]).join(', ')}.</small>}
-          <div className={styles.actions}>
-            {work[editing].queuedBy && !locked(editing, work) &&
-              <button onClick={() => { shift.moveEarlier(editing); select(null) }}>Move earlier</button>}
-            {tasks[editing].crew.map(role => {
-              const assignedHere = work[editing].owner === role || work[editing].queuedBy === role
-              const moving = !assignedHere && work[editing].queuedBy
-              return <button key={role} data-remove={assignedHere} onClick={() => {
-                giveOrder(shift, role, editing)
-                select(null)
-              }}>
-                {moving ? 'Move to ' : orderLabel(state, role, editing) + ' · '}{staff[role].name}
-                {!assignedHere && <small>{orderDetail(state, role, editing)}</small>}
-              </button>
+            {roles.map(role => {
+              const current = assigned[role]
+              const plan = current ? [current, ...queues[role]] : queues[role]
+              const status = current ? work[current].status === 'walking' ? 'Walking' : 'On duty'
+                : plan.length ? 'Waiting' : 'Available'
+              return <div key={role} role="group" aria-label={staff[role].name + ' plan'} className={styles.lane}>
+                <div className={styles.person}>
+                  <img src={portraits[role]} alt="" className={ui.face} data-role={role} />
+                  <span>{staff[role].name}<small>{status}</small></span>
+                </div>
+                <div className={styles.sequence}>
+                  <div className={styles.track} aria-hidden="true">
+                    <i style={{ left: scaled(elapsed - start) }} />
+                  </div>
+                  <div className={styles.steps}>
+                    {!plan.length && <small className={styles.skills}>
+                      <b>Skills</b> {jobs.filter(job => tasks[job].crew.includes(role)).map(job => shortNames[job]).join(' · ')}
+                    </small>}
+                    {plan.map((job, i) => {
+                      const slot = forecast[job]
+                      const timing = !slot ? 'After prep' : job === current
+                        ? 'Until ' + clockText(slot.end) : clockText(slot.start) + '–' + clockText(slot.end)
+                      const earlier = i > 0 && !locked(job, work)
+                      return <div key={job} className={styles.step} data-job={job}>
+                        {i > 0 && <span aria-hidden="true">→</span>}
+                        <button className={styles.job} onClick={() => showAssignment(job)}
+                          title={'Show ' + shortNames[job] + ' assignment'}
+                          aria-label={tasks[job].name + (job === current ? ', now, ' : ', queued, ') + timing}>
+                          {slot && <span className={styles.bar} style={{
+                            left: scaled(slot.start - start), width: scaled(slot.end - slot.start),
+                          }} />}
+                          <span><i />{shortNames[job]}<small>{timing}</small></span>
+                        </button>
+                        {earlier && <button className={styles.earlier}
+                          title={'Move ' + shortNames[job] + ' earlier'}
+                          aria-label={'Move ' + shortNames[job] + ' earlier for ' + staff[role].name}
+                          onClick={() => shift.moveEarlier(job)}>↑<span> Earlier</span></button>}
+                      </div>
+                    })}
+                  </div>
+                </div>
+              </div>
             })}
           </div>
-        </div> : <div className={styles.editor}>
-          {open.length > 0 ? <>
-            <div className={styles.subtitle}>Pick a job to assign</div>
-            <div className={styles.actions}>
-              {open.map(job => <button key={job} data-job={job} aria-label={tasks[job].name} onClick={() => toggle(job)}>
-                <Glyph icon={job} />{shortNames[job]}
-              </button>)}
+
+          <div className={styles.board}>
+            <table ref={board} aria-label="Crew assignments">
+              <thead>
+                <tr>
+                  <th scope="col">Jobs</th>
+                  {roles.map(role => <th key={role} scope="col">
+                    <span className={styles.role}>
+                      <img src={portraits[role]} alt="" className={ui.face} data-role={role} />
+                      {staff[role].name}
+                    </span>
+                  </th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map(job => {
+                  const { owner, queuedBy, status, remaining } = work[job]
+                  const done = status === 'done'
+                  return <tr key={job} data-job={job} data-complete={done}>
+                    <th scope="row">
+                      <span className={styles.task}>
+                        <Glyph icon={done ? 'done' : job} />
+                        <span>{shortNames[job]}</span>
+                        <small>{done ? 'Done' : Math.ceil(remaining / 60) + ' min'}</small>
+                      </span>
+                    </th>
+                    {roles.map(role => {
+                      if (!tasks[job].crew.includes(role)) {
+                        return <td key={role} className={styles.unavailable} aria-label="Not qualified">—</td>
+                      }
+                      if (done) return <td key={role} className={styles.finished}>Done</td>
+                      const here = role === owner || role === queuedBy
+                      const action = orderLabel(state, role, job)
+                      const label = action + ' · ' + shortNames[job] + ' · ' + staff[role].name
+                      const hint = here ? label : label + ' · ' + orderDetail(state, role, job)
+                      return <td key={role}>
+                        <button aria-pressed={here}
+                          data-state={role === owner ? 'current' : role === queuedBy ? 'queued' : ''}
+                          aria-label={label} title={hint} onClick={() => giveOrder(shift, role, job)}>
+                          {here ? <>{owner ? 'Now' : 'Queued'} <span aria-hidden="true">×</span></> : action}
+                        </button>
+                      </td>
+                    })}
+                  </tr>
+                })}
+              </tbody>
+            </table>
+            <div className={styles.key}>
+              <small>— Not qualified</small>
+              {locked('boarding', work) && <small>Boarding waits for prep</small>}
             </div>
-          </> : <>
-            <div className={styles.subtitle}>All jobs assigned</div>
-            <small>Select a job to change the plan. Times include walking.</small>
-          </>}
-        </div>}
+          </div>
+        </div>
       </section>
     </div>
   )
