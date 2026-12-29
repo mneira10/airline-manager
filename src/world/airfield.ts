@@ -1,12 +1,37 @@
-import { Application, Assets, Container, Sprite, type Texture } from 'pixi.js'
-import { createCamera, map } from './camera'
-import { createCrew } from './crew'
+import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js'
+import { roles, type Job, type Role, type Shift } from '../simulation/shift'
+import type { Point } from '../simulation/routes'
+import { createCamera, map, type CameraView } from './camera'
+import { createCrew, portrait } from './crew'
 import { createApron, createGlints, createWindsock } from './details'
-import { walk } from './walk'
+import { createEquipment } from './equipment'
+import { createPassengers } from './passengers'
 
 export type Field = Awaited<ReturnType<typeof mountAirfield>>
+export type Target = Role | 'aircraft' | { job: Job } | null
 
-export async function mountAirfield(canvas: HTMLCanvasElement, onZoom: (value: number) => void) {
+function createWorker(role: Role) {
+  const crew = createCrew(role)
+  crew.sprite.scale.set(2)
+  const meter = new Graphics().rect(-13, -40, 26, 4).fill(0x102734)
+  const fill = new Graphics().rect(0, 0, 24, 2).fill(0x74ecaf)
+  fill.position.set(-12, -39)
+  const selection = new Graphics()
+    .poly([-7, -49, 7, -49, 7, -46, 0, -40, -7, -46]).fill(0x102734)
+    .poly([-5, -48, 5, -48, 5, -47, 0, -43, -5, -47]).fill(0xffcd4a)
+  const clipboard = new Graphics()
+    .rect(-13, -22, 10, 12).fill(0x19142b)
+    .rect(-12, -21, 8, 10).fill(0xffefcb)
+    .rect(-10, -22, 4, 2).fill(0x696480)
+    .rect(-11, -18, 6, 1).rect(-11, -16, 5, 1).rect(-11, -14, 6, 1).fill(0x267275)
+  crew.sprite.addChild(meter, fill, selection, clipboard)
+  return { role, crew, meter, fill, selection, clipboard }
+}
+
+export async function mountAirfield(
+  canvas: HTMLCanvasElement, shift: Shift,
+  onZoom: (value: number) => void, onPick: (target: Target) => void,
+) {
   const [valley, aircraft] = ['/airport/valley.png', '/airport/caravan.png']
   const textures = await Assets.load<Texture>([valley, aircraft], {
     strategy: 'retry',
@@ -37,39 +62,79 @@ export async function mountAirfield(canvas: HTMLCanvasElement, onZoom: (value: n
   plane.setSize(558, 314)
   const windsock = createWindsock()
   const glints = createGlints()
-  world.addChild(ground, windsock.mast, glints.group, createApron(), plane)
+  const passengers = createPassengers()
+  const equipment = createEquipment()
+  const characters = roles.map(createWorker)
+  const team = new Container()
+  team.sortableChildren = true
+  for (const { crew } of characters) team.addChild(crew.sprite)
+  world.addChild(ground, windsock.mast, glints.group, createApron(), plane, passengers.sprite, equipment.sprite, team)
 
-  const characters = [
-    { crew: createCrew('pilot'), path: walk([[453, 425, 3], [543, 409, 2]], 33) },
-    { crew: createCrew('founder'), path: walk([[205, 292, 2], [274, 319, 0], [311, 353, 1], [249, 320, 0]], 36) },
-    { crew: createCrew('ramp'), path: walk([[790, 368, 1], [741, 394, 0], [635, 419, 2], [752, 395, 0]], 39) },
-  ]
-  for (const { crew } of characters) {
-    crew.sprite.scale.set(2)
-    world.addChild(crew.sprite)
-  }
-  function animate(time: number) {
+  let selected: Role | null = null
+  let view: CameraView
+  let time = 0
+  function draw() {
+    const { assigned, work } = shift.getSnapshot()
     windsock.update(time)
     glints.update(time)
-    for (const { crew, path } of characters) {
-      const { x, y, moving, facing } = path(time)
+    passengers.update(shift.progress('checkIn'), shift.progress('boarding'), time)
+    equipment.update(shift.progress('baggage'), work.fuel.status === 'working', time)
+    for (const { role, crew, selection, meter, fill, clipboard } of characters) {
+      const { x, y, moving, left } = shift.pose(role)
+      const job = assigned[role]
       crew.sprite.position.set(x, y)
-      crew.update(time, moving, facing)
+      crew.sprite.zIndex = y
+      crew.update(time, moving, left ? -1 : 1)
+      clipboard.visible = (job === 'inspection' || job === 'boarding' || job === 'checkIn')
+        && work[job].status === 'working'
+      clipboard.y = Math.sin(time * 4) > 0 ? 1 : 0
+      selection.visible = role === selected
+      meter.visible = fill.visible = !!job
+      fill.scale.x = job ? Math.max(0.04, shift.progress(job)) : 0
     }
   }
-  // This is ambient scene time only. No schedules or business rules depend on frames.
-  let time = 0
-  animate(time)
-  app.ticker.add(tick => {
-    time += tick.deltaMS / 1000
-    animate(time)
-  })
-  const camera = createCamera(canvas, ({ x, y, scale, zoom }) => {
-    world.position.set(x, y)
-    world.scale.set(scale)
-    onZoom(zoom)
+
+  function pick(point: Point): Target {
+    // Use the closest crew member when mobile touch targets overlap.
+    let distance = Infinity
+    let picked: Target = null
+    for (const { role, crew } of characters) {
+      const dx = Math.abs(crew.sprite.x - point.x)
+      const dy = Math.abs(crew.sprite.y - 35 - point.y)
+      if (dx > Math.max(22, 21 / view.scale) || dy > Math.max(40, 21 / view.scale)) continue
+      const d = dx * dx + dy * dy
+      if (d < distance) { distance = d; picked = role }
+    }
+    if (picked) return picked
+    const { x, y } = point
+    const { work } = shift.getSnapshot()
+    if (x > 137 && x < 258 && y > 180 && y < 277) {
+      return work.checkIn.status === 'done' ? 'aircraft' : { job: 'checkIn' }
+    }
+    if (x > 670 && x < 754 && y > 380 && y < 434) {
+      return work.baggage.status === 'done' ? 'aircraft' : { job: 'baggage' }
+    }
+    if (x > 480 && x < 564 && y > 396 && y < 452 && work.fuel.status === 'working') return { job: 'fuel' }
+    const body = x > 325 && x < 809 && Math.abs(y - (461 - 0.35 * x)) < 58
+    const wing = x > 312 && x < 780 && Math.abs(y - (127 + 0.28 * x)) < 23
+    const tail = x > 707 && x < 786 && y > 135 && y < 259
+    return body || wing || tail ? 'aircraft' : null
+  }
+
+  const hover = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return
+    const point = { x: (event.offsetX - view.x) / view.scale, y: (event.offsetY - view.y) / view.scale }
+    canvas.style.cursor = !event.buttons && pick(point) ? 'pointer' : ''
+  }
+  canvas.addEventListener('pointermove', hover)
+  draw()
+  const camera = createCamera(canvas, next => {
+    view = next
+    world.position.set(next.x, next.y)
+    world.scale.set(next.scale)
+    onZoom(next.zoom)
     if (!app.ticker.started) app.render()
-  })
+  }, point => onPick(pick(point)))
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
@@ -79,15 +144,43 @@ export async function mountAirfield(canvas: HTMLCanvasElement, onZoom: (value: n
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
+
+  app.ticker.add(tick => {
+    const dt = tick.elapsedMS / 1000
+    shift.advance(dt)
+    time += Math.min(dt, 0.1) * Math.sqrt(shift.getSnapshot().speed)
+    draw()
+  })
+  // Time spent in another tab never costs the player a departure.
+  function syncClock() {
+    if (shift.getSnapshot().paused || document.hidden) {
+      app.stop()
+      draw()
+      app.render()
+    } else if (!app.ticker.started) {
+      app.start()
+    }
+  }
+  const unsubscribe = shift.subscribe(syncClock)
+  document.addEventListener('visibilitychange', syncClock)
+  syncClock()
+
   return {
     camera,
-    pause(paused: boolean) {
-      if (paused) app.stop()
-      else app.start()
+    portraits: { founder: portrait('founder'), ramp: portrait('ramp'), pilot: portrait('pilot') },
+    select(role: Role | null) {
+      selected = role
+      draw()
+      app.render()
     },
     destroy() {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', syncClock)
+      canvas.removeEventListener('pointermove', hover)
       observer.disconnect()
       camera.destroy()
+      passengers.destroy()
+      equipment.destroy()
       characters.forEach(({ crew }) => crew.destroy())
       app.destroy({ removeView: false }, { children: true })
     },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createCamera, type CameraView } from './camera'
 
 function setup() {
+  const picks: Array<{ x: number; y: number }> = []
   const canvas = Object.assign(new EventTarget(), {
     style: {},
     getAttribute: () => null,
@@ -11,14 +12,14 @@ function setup() {
     getBoundingClientRect: () => ({ width: 960, height: 540, left: 30, top: 20 }),
   }) as unknown as HTMLCanvasElement
   let view: CameraView
-  const camera = createCamera(canvas, (next) => { view = next })
+  const camera = createCamera(canvas, (next) => { view = next }, point => picks.push(point))
   const at = (x: number, y: number) => ({
     x: (x - view.x) / view.scale,
     y: (y - view.y) / view.scale,
   })
   const send = (event: string, fields: object) =>
     canvas.dispatchEvent(Object.assign(new Event(event, { cancelable: true }), fields))
-  return { camera, at, send, read: () => view }
+  return { camera, at, send, picks, read: () => view }
 }
 
 describe('airfield camera', () => {
@@ -67,8 +68,25 @@ describe('airfield camera', () => {
     expect(read()).toBe(before)
   })
 
+  it('picks in world coordinates after zoom and ignores drags and cancelled touches', () => {
+    const { camera, at, send, picks } = setup()
+    camera.zoomBy(1.8)
+    const pointer = (name: string, clientX: number) =>
+      send(name, { pointerId: 1, clientX, clientY: 200, button: 0 })
+    pointer('pointerdown', 300)
+    pointer('pointermove', 360)
+    pointer('pointerup', 300)
+    pointer('pointerdown', 300)
+    pointer('pointercancel', 300)
+    const before = at(272, 180)
+    pointer('pointerdown', 300)
+    pointer('pointermove', 302)
+    pointer('pointerup', 302)
+    expect(picks).toEqual([before])
+  })
+
   it('keeps the stationary finger anchored and resumes dragging when the other lifts', () => {
-    const { send, at, read } = setup()
+    const { send, at, read, picks } = setup()
     const pointer = (name: string, pointerId: number, clientX: number) =>
       send(name, { pointerId, clientX, clientY: 250, button: 0 })
     const anchor = at(370, 230)
@@ -81,5 +99,7 @@ describe('airfield camera', () => {
     pointer('pointerup', 2, 700)
     pointer('pointermove', 1, 410)
     expect(at(380, 230).x).toBeCloseTo(anchor.x)
+    pointer('pointerup', 1, 410)
+    expect(picks).toHaveLength(0)
   })
 })

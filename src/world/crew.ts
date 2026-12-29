@@ -141,6 +141,15 @@ function drawFrame(ctx: CanvasRenderingContext2D, role: Role, frame: number) {
   if (frame === 2 && role !== 'pilot') row(14, 9, 'S')
 }
 
+export function portrait(role: Role) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 20
+  const ctx = canvas.getContext('2d')!
+  ctx.translate(-3, 0)
+  drawFrame(ctx, role, 0)
+  return canvas.toDataURL()
+}
+
 export function createCrew(role: Role) {
   const canvas = document.createElement('canvas')
   canvas.width = width * poses.length

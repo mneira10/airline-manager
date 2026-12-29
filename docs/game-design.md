@@ -10,7 +10,7 @@ Airline Founder is the working title of a **single-player airline management gam
 
 ## Roadmap to the first playable
 
-This is a living design document. Update the plan as we see what actually works in the browser. The first review combines the foundations with a small part of the second phase.
+This is a living design document. Update the plan as we see what actually works in the browser. The first review established the airport and its art direction. The current review covers phase 3.
 
 | Phase | What we build | What we review |
 | --- | --- | --- |
@@ -20,9 +20,23 @@ This is a living design document. Update the plan as we see what actually works 
 | 4. The first departure | Add scheduling, the contract board, taxiing, takeoff, flight tracking, the regional map, landing and turnaround. | Can you follow one aircraft out and back and judge whether another job fits? |
 | 5. Make it a game | Add costs, revenue, passenger satisfaction, surprises, an end-of-day report and save/load. | Can you finish a profitable day, understand the result and resume the same company later? |
 
-**First review · [Morning in Armenia](https://airline-manager-ruby.vercel.app/play).** See the parked Caravan beside the hangar, watch the windsock and two employees moving, then pan and zoom. Drag the scene down to see the coffee farms. The [art guide](airfield-art.md) records the palette, scale and layering decisions.
+### Current review · [The morning shift](https://airline-manager-ruby.vercel.app/play)
 
-**Current scope.** The browser prototype includes the foundation and a first look at the airport. Review the scale, movement and camera while they are still cheap to change. The three characters follow short ambient paths. The aircraft remains parked. The next design question is whether it is easy to tell who is available when two jobs need the founder at once.
+**Can you tell what is holding up the 08:00 to Medellín?** Start at 06:00 with six passengers booked on AF001. Pick a person on the apron or in the crew bar to see their jobs. Select the aircraft or the flight card for the full checklist. The check-in window, luggage cart and active fuel cart open the corresponding assignment directly.
+
+The following timings and qualifications are playtest settings. The three people work in parallel. Each needs time to walk to the next station, and switching people preserves the work already done.
+
+| Job | Who can do it | Work time |
+| --- | --- | --- |
+| Check in six passengers | Founder | 32 min |
+| Preflight check | Pilot | 40 min |
+| Load three bags | Ground crew or founder | 30 min |
+| Refuel the Caravan | Ground crew or founder | 27 min |
+| Board six passengers after the four other jobs finish | Founder or pilot | 18 min |
+
+Time runs at one game minute every two seconds at 1×. Use 3× and 8× to move ahead or pause to plan. A hidden tab suspends play. Reduced motion starts the game paused. A late crew can still finish. The clock stops when the last passenger boards, and the player can see the time margin and replay the shift. Takeoff, the late family decision, the return leg, finances and saving are still ahead.
+
+**First review · Morning in Armenia.** The approved scene features the parked Caravan, hangar, moving crew and simplified vegetation. Drag down to see the coffee farms. The [art guide](airfield-art.md) records the palette, scale and layering decisions.
 
 **How we iterate.** The PM reviews each small deployed milestone, gives feedback on the experience and sets product priorities. The engineering lead coordinates contributors when useful, integrates their changes, tests the result, manages merges and verifies the deployment. Each handoff includes a link, what to try, known limits and the next decision. Record material changes here so future work starts from the latest agreement.
 

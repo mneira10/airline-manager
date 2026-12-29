@@ -3,19 +3,26 @@
 A single-player airline management game for the web. Start with a Cessna
 Caravan and a small team in Armenia, Colombia.
 
-- [Review the first airport scene](https://airline-manager-ruby.vercel.app/play)
+- [Play the morning shift](https://airline-manager-ruby.vercel.app/play)
 - [Game design, technical direction and roadmap](docs/game-design.md)
 - [Airport art guide and generation prompts](docs/airfield-art.md)
 
 ## Morning in Armenia
 
-The first milestone is a visual prototype. The aircraft stays parked while the
-founder, pilot and ground employee walk around the apron. Flights, the business
-simulation and saved games are later milestones.
+Get six passengers aboard AF001 for the 08:00 to Medellín. Start at 06:00
+and choose a crew member or open the flight checklist by selecting the Caravan.
+You can also select the check-in window, baggage cart or active fuel cart.
+Finish check-in, preflight, loading and refueling, then assign boarding.
+The shift ends when the Caravan is ready, even if you run late.
+
+Pause to plan and reassign crew. Progress carries over when someone takes
+over a job. At 1×, a game minute takes two seconds. Use 3× or 8× to speed up
+and Space with the airport focused to pause or resume. Reduced motion starts
+paused. Switching tabs suspends the clock. Reloading starts a fresh shift.
 
 Drag to pan and scroll or pinch to zoom. After focusing the canvas, use the
-arrow keys to pan, plus and minus to zoom, and 0 to reset. Pause freezes the
-animation and leaves the camera available. Reduced motion starts paused.
+arrow keys to pan, plus and minus to zoom, and 0 to reset. Escape closes the
+current panel. The camera also works while paused.
 
 ## Development
 
@@ -38,8 +45,10 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The build runs a strict TypeScript check. Vitest covers camera behavior.
-Playwright starts a local production preview and checks both pages. To use an
+The build runs a strict TypeScript check. Vitest covers the simulation,
+crew routes and camera controls.
+Playwright starts a local production preview and checks both pages,
+including a complete morning shift. To use an
 installed Chromium executable set `CHROMIUM_PATH`. Set `PLAY_URL` to the base
 URL of an existing deployment to check that instead of starting a preview.
 

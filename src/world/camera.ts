@@ -13,7 +13,11 @@ function distance(a: Point, b: Point) {
   return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
 }
 
-export function createCamera(canvas: HTMLCanvasElement, apply: (view: CameraView) => void) {
+export function createCamera(
+  canvas: HTMLCanvasElement,
+  apply: (view: CameraView) => void,
+  tap?: (point: Point) => void,
+) {
   let width = 960
   let height = 540
   let view = { x: 0, y: 0, scale: 1, zoom: 1 }
@@ -69,6 +73,7 @@ export function createCamera(canvas: HTMLCanvasElement, apply: (view: CameraView
   }
 
   const pointers = new Map<number, Point>()
+  let tapStart: Point | null = null
   const listeners = new AbortController()
   const { signal } = listeners
   const touchAction = canvas.style.touchAction
@@ -81,12 +86,15 @@ export function createCamera(canvas: HTMLCanvasElement, apply: (view: CameraView
     canvas.focus({ preventScroll: true })
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, position(e))
+    tapStart = pointers.size === 1 ? position(e) : null
   }, { signal })
 
   canvas.addEventListener('pointermove', (e) => {
     const previous = pointers.get(e.pointerId)
     if (!previous) return
     const next = position(e)
+    if (tap && tapStart && distance(tapStart, next) < 5) return
+    tapStart = null
     pointers.set(e.pointerId, next)
     const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1]
     if (!other) return panBy(next.x - previous.x, next.y - previous.y)
@@ -96,7 +104,12 @@ export function createCamera(canvas: HTMLCanvasElement, apply: (view: CameraView
     place(worldAt(midpoint(other, previous)), midpoint(other, next), view.zoom * factor)
   }, { signal })
 
-  const forget = (e: PointerEvent) => pointers.delete(e.pointerId)
+  const forget = (e: PointerEvent) => {
+    if (!pointers.delete(e.pointerId)) return
+    const point = position(e)
+    if (e.type === 'pointerup' && tapStart && distance(tapStart, point) < 5) tap?.(worldAt(point))
+    tapStart = null
+  }
   canvas.addEventListener('pointerup', forget, { signal })
   canvas.addEventListener('pointercancel', forget, { signal })
   canvas.addEventListener('lostpointercapture', forget, { signal })

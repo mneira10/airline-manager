@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { mountAirfield, type Field } from '../world/airfield'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Shift, clockText, departure, jobs, roles, staff } from '../simulation/shift'
+import { duty, FlightPanel, Glyph, type Panel } from './FlightPanel'
+import type { Field } from '../world/airfield'
 import styles from './Airfield.module.css'
 
 function Sunrise() {
@@ -44,17 +46,37 @@ export function Airfield() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [field, setField] = useState<Field>()
   const [zoom, setZoom] = useState(1)
-  const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [shift] = useState(() => new Shift(matchMedia('(prefers-reduced-motion: reduce)').matches))
+  const state = useSyncExternalStore(shift.subscribe, shift.getSnapshot)
+  const [panel, setPanel] = useState<Panel>(null)
   const [failed, setFailed] = useState(false)
+  const selected = panel?.type === 'crew' ? panel.role : null
+  const { paused, elapsed, speed, done } = state
+  const completed = jobs.filter(job => state.work[job].status === 'done').length
+  const working = jobs.some(job => state.work[job].owner)
+  const flight = done ? 'Ready'
+    : state.work.boarding.owner ? 'Boarding'
+    : completed === 4 ? 'Board now'
+    : elapsed >= departure ? 'Delayed'
+    : working ? 'In progress' : 'Assign crew'
 
   useEffect(() => {
     let disposed = false
     let scene: Field | undefined
-    mountAirfield(canvas.current!, setZoom).then(result => {
+    async function load() {
+      const { mountAirfield } = await import('../world/airfield')
+      if (disposed) return
+      const result = await mountAirfield(canvas.current!, shift, setZoom, target => {
+        if (!target) setPanel(null)
+        else if (target === 'aircraft' || shift.getSnapshot().done) setPanel({ type: 'flight' })
+        else if (typeof target === 'object') setPanel({ type: 'task', job: target.job })
+        else setPanel({ type: 'crew', role: target })
+      })
       if (disposed) return result.destroy()
       scene = result
       setField(result)
-    }).catch(error => {
+    }
+    load().catch(error => {
       console.error('Could not open the airfield', error)
       if (!disposed) setFailed(true)
     })
@@ -62,33 +84,85 @@ export function Airfield() {
       disposed = true
       scene?.destroy()
     }
-  }, [])
+  }, [shift])
 
   useEffect(() => {
-    field?.pause(paused)
-  }, [field, paused])
+    field?.select(selected)
+  }, [field, selected])
+
+  useEffect(() => {
+    if (done) setPanel({ type: 'flight' })
+  }, [done])
+
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (e.key === 'Escape') setPanel(null)
+      if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault()
+        shift.setPaused(!shift.getSnapshot().paused)
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [shift])
 
   return (
     <main className={styles.airfield}>
-      <canvas ref={canvas} aria-label="El Edén Airport. Drag or use arrow keys to pan, scroll or use plus and minus to zoom, press 0 to reset." />
-      <header className={styles.location}>
-        <Sunrise />
-        <div>
-          <h1>El Edén <span>AXM</span></h1>
-          <p>Armenia, Colombia</p>
-        </div>
-      </header>
+      <canvas ref={canvas} aria-label="El Edén Airport. Select crew, the aircraft, check-in desk or equipment. Drag or use arrow keys to pan, scroll or use plus and minus to zoom, press 0 to reset." />
       {!field && <div className={styles.message} role="status">
         {failed ? <>Unable to load the airfield. <a href="/play">Try again</a></> : 'Arriving in Armenia…'}
       </div>}
-      {field && <div className={styles.controls} role="group" aria-label="Airfield controls">
-        <Tool name={paused ? 'Resume animation' : 'Pause animation'} icon={paused ? 'play' : 'pause'} action={() => setPaused(!paused)} />
-        <div className={styles.camera}>
+      {field && <>
+        <section className={styles.clock} aria-label="Simulation time" title="El Edén · Armenia, Colombia">
+          <header>
+            <Sunrise />
+            <div>
+              <time>{clockText(elapsed)}</time>
+              <h1>{paused ? done ? 'READY' : 'PAUSED' : 'MON · AXM'}</h1>
+            </div>
+          </header>
+          <div className={styles.speed}>
+            <Tool name={paused ? 'Resume simulation' : 'Pause simulation'} icon={paused ? 'play' : 'pause'}
+              action={() => shift.setPaused(!paused)} disabled={done} />
+            {([1, 3, 8] as const).map(value =>
+              <button type="button" key={value} aria-pressed={value === speed} disabled={done}
+                onClick={() => shift.setSpeed(value)}>{value}×</button>)}
+          </div>
+        </section>
+
+        <button type="button" className={styles.flight} aria-expanded={!!panel && !selected}
+          aria-label={'Flight prep · AF001 to Medellín at 08:00 · ' + completed + ' of 5 complete'}
+          onClick={() => setPanel(panel && !selected ? null : { type: 'flight' })}>
+          <span className={styles.route}><Glyph icon="boarding" />Medellín <b>08:00</b></span>
+          <span className={styles.departure} data-late={elapsed >= departure && !done}>
+            <span>{flight}</span>
+            <span className={styles.blocks}>{jobs.map((job, index) => <i key={job} data-done={index < completed} />)}</span>
+            {completed}/5
+          </span>
+        </button>
+
+        <div className={styles.roster} role="group" aria-label="Crew">
+          {roles.map(role => {
+            const job = state.assigned[role]
+            const percent = job && Math.floor(state.work[job].progress * 100)
+            return <button key={role} type="button" disabled={done} aria-expanded={selected === role}
+              onClick={() => setPanel(selected === role ? null : { type: 'crew', role })}>
+              <img className={styles.face} data-role={role} alt="" src={field.portraits[role]} />
+              <span>{staff[role].name}
+                <small data-busy={!!job}>{duty(state, role)}{job && state.work[job].status === 'working' && ' ' + percent + '%'}</small>
+              </span>
+            </button>
+          })}
+        </div>
+
+        <div className={styles.camera} role="group" aria-label="Camera">
           <Tool name="Zoom out" icon="zoomOut" action={() => field.camera.zoomBy(0.8)} disabled={zoom <= 1} />
           <Tool name="Reset view" icon="reset" action={field.camera.reset} />
           <Tool name="Zoom in" icon="zoomIn" action={() => field.camera.zoomBy(1.25)} disabled={zoom >= 3} />
         </div>
-      </div>}
+
+        {panel && <FlightPanel portraits={field.portraits} key={panel.type} panel={panel} setPanel={setPanel} shift={shift} state={state} />}
+      </>}
     </main>
   )
 }
