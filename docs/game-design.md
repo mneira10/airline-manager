@@ -2,15 +2,33 @@
 
 *Start with one plane, two employees and a spreadsheet. Build an airline that can fly without you.*
 
-Airline Founder is the working title of an airline management game for the web. The first playable follows one player running a present-day Colombian airline. At first, checking in a passenger takes you away from the ramp. Years later, you might be deciding where to open your third hub or what software your engineering team should build.
+Airline Founder is the working title of a **single-player airline management game for the web**. You run a present-day Colombian airline. At first, checking in a passenger takes you away from the ramp. Years later, you might be deciding where to open your third hub or what software your engineering team should build. When rival airlines arrive, the local simulation will run them. Each player controls their own clock and company.
 
 ![Pixel art of passengers at a yellow awning beside a turquoise hangar, with a pilot and a white, teal and yellow Caravan on the apron.](first-departure.png)
 
 *First departure in Armenia, Colombia. This concept image sets the visual direction. The playable airport needs separate scenery, characters, vehicles and aircraft that can move independently.*
 
-## What we build first
+## Roadmap to the first playable
 
-**Version 0.1 · The First Departure** covers one working day. The goal is to get the aircraft home and finish the day with an operating profit. The first milestone is a satisfying departure. The first playable includes the return trip and the financial consequences of the player's decisions.
+This is a living design document. Update the plan as we see what actually works in the browser. The first review combines the foundations with a small part of the second phase.
+
+| Phase | What we build | What we review |
+| --- | --- | --- |
+| 1. Foundations | Set up the web app, separate simulation, world and UI code, add automated tests and configure Vercel. | The landing page at `/` and the prototype at `/play` both work on the deployed build. |
+| 2. Bring Armenia to life | Establish a pixel art guide, terrain, vegetation, hangar, office, apron and runway. Add the Caravan, founder, crew, vehicles, ambient animation and a camera. | Can you recognize the place, follow the tiny people and enjoy watching the airport? |
+| 3. Make time matter | Add a clock, pause and speed controls, job assignments, aircraft states, refueling, baggage and boarding. | Can you see what is holding up a departure and reassign someone to fix it? |
+| 4. The first departure | Add scheduling, the contract board, taxiing, takeoff, flight tracking, the regional map, landing and turnaround. | Can you follow one aircraft out and back and judge whether another job fits? |
+| 5. Make it a game | Add costs, revenue, passenger satisfaction, surprises, an end-of-day report and save/load. | Can you finish a profitable day, understand the result and resume the same company later? |
+
+**First review · [Morning in Armenia](https://airline-manager-ruby.vercel.app/play).** See the parked Caravan beside the hangar, watch the windsock and two employees moving, then pan and zoom. Drag the scene down to see the coffee farms. The [art guide](airfield-art.md) records the palette, scale and layering decisions.
+
+**Current scope.** The browser prototype includes the foundation and a first look at the airport. Review the scale, movement and camera while they are still cheap to change. The three characters follow short ambient paths. The aircraft remains parked. The next design question is whether it is easy to tell who is available when two jobs need the founder at once.
+
+**How we iterate.** The PM reviews each small deployed milestone, gives feedback on the experience and sets product priorities. The engineering lead coordinates contributors when useful, integrates their changes, tests the result, manages merges and verifies the deployment. Each handoff includes a link, what to try, known limits and the next decision. Record material changes here so future work starts from the latest agreement.
+
+## The first playable
+
+**Version 0.1 · The First Departure** covers one working day. The goal is to get the aircraft home and finish the day with an operating profit. The first playable includes the return trip and the financial consequences of the player's decisions.
 
 | Area | First playable |
 | --- | --- |
@@ -176,7 +194,29 @@ Other brainstormed names include Avian't, RyanFare, United-ish and Spiritually. 
 
 Eventually rivals could buy aircraft, pursue contracts, change fares, compete for passengers, accumulate debt, merge or fail. A tiny new operator might show up at your original airport. Price wars, acquisitions and a fully simulated field of competitors are later possibilities. They do not need to exist for the first day to work.
 
-## What to learn from the first build
+## Technical direction
+
+Run the single-player game in the browser. The player can open the game without an account. There is no shared world or server clock.
+
+| Responsibility | Choice | Reason |
+| --- | --- | --- |
+| Simulation | Plain TypeScript | One clock and one set of rules govern aircraft, staff, schedules and money. The same decisions should give the same result at every animation frame rate. |
+| Animated world | PixiJS | Render layered pixel sprites, depth, camera motion and eventually the regional map. We own movement rules and camera behavior. |
+| Management interface | React and CSS Modules | Use browser controls for timelines, forms, reports, messages and the contract board. Keep the busy animation loop out of React. |
+| Development and delivery | Vite and Vercel | Produce a static build for both the landing page and game. GitHub updates to `master` deploy to production. |
+| Saves | IndexedDB and manual export/import | Store versioned game data locally. Clearing browser data can remove saves. Export provides a backup and a way to move between devices. |
+| Tests | Vitest and Playwright | Exercise the rules without graphics, then verify the actual browser experience, controls and both entry points. |
+
+Keep the following boundaries as the game grows. Create modules when they have real work to do.
+
+- `src/simulation/` owns game time, decisions, events and results. It can advance a whole day in a test without opening a browser.
+- `src/world/` draws the airport and map and translates camera input. It animates what the simulation says is happening. Closing the map should never interrupt a flight.
+- `src/ui/` displays relevant changes and sends player actions to the game. A propeller spinning should never trigger a refresh of the finance report.
+- `src/data/` holds airport, aircraft and scenario definitions. `src/persistence/` saves and restores the company independently of graphics objects.
+
+Keep the first build local. A Web Worker is an option if profiling shows that simulating a growing network slows the interface. Accounts, cloud saves and a backend can wait for a demonstrated need.
+
+## What to learn from the first playable
 
 1. Can a new player work out what is holding up the plane by watching the airport?
 2. Can they see the cost of a delay or an empty return before accepting a job?
