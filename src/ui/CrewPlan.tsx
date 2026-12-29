@@ -38,7 +38,8 @@ function progress(job: Job, fraction: number) {
   return Math.floor(fraction * 100) + '%'
 }
 
-export function CrewPlan({ destination, shift, state, portraits, selectedRole, selectedJob, focusRole, restart, close }: {
+export function CrewPlan({ fill, destination, shift, state, portraits, selectedRole, selectedJob, focusRole, restart, close }: {
+  fill?: () => void
   destination: string
   selectedRole?: Role
   selectedJob?: Job
@@ -90,6 +91,7 @@ export function CrewPlan({ destination, shift, state, portraits, selectedRole, s
         </header>
 
         <div className={styles.body}>
+          {fill && open.length > 0 && <button className={styles.fill} onClick={fill}>Fill {open.length} open {open.length === 1 ? 'job' : 'jobs'} from checklist ▸</button>}
           <div className={styles.schedule}>
             <div className={styles.scale}>
               <small>CREW</small>

@@ -61,6 +61,7 @@ export function Accounts({ day, company, warning, plan, close }: {
 } & Pick<DeskActions, 'plan'>) {
   const { ledger, finished } = day
   const completed = day.trips.filter(t => day.operating && day.elapsed >= t.land)
+  const deliveries = completed.reduce((n, t) => n + t.delivery, 0)
   const expenses = (key: 'fuel' | 'airports' | 'service' | 'penalty') => completed.reduce((n, t) => n + t[key], 0)
   const best = finished ? Math.max(day.bestDay ?? ledger.profit, ledger.profit) : day.bestDay
   return <div className={styles.page}>
@@ -70,12 +71,17 @@ export function Accounts({ day, company, warning, plan, close }: {
       <div><small>{finished ? 'DAY PROFIT' : 'DAY FORECAST'}</small><strong data-loss={ledger.projected < 0}>{signed(ledger.projected)}</strong></div>
       {finished && <button className={styles.action} onClick={() => { if (company.airline.nextDay()) close() }}>Start day {day.day + 1} ▸</button>}
     </div>
+    {finished && <div className={styles.notice}>
+      {day.day === 1 && <h4>Technically an Airline!</h4>}
+      <p>Tomorrow you can fill open jobs in Crew plan with one click. {day.trips.length > 1 && 'Use Schedule to repeat today’s passenger trips with fresh demand and prices.'}</p>
+    </div>}
     <div className={styles.accounts}>
       <section>
         <h4>Cash flow</h4>
         <div className={styles.breakdown}>
           <div><span>Opening balance</span>{money(day.openingCash)}</div>
-          <div><span>Tickets · {ledger.passengers} passengers</span>{money(ledger.revenue)}</div>
+          <div><span>Tickets · {ledger.passengers} passengers</span>{money(ledger.revenue - deliveries)}</div>
+          {completed.some(t => t.contract) && <div><span>Deliveries</span>{money(deliveries)}</div>}
           <div><span>Fuel</span>{money(-expenses('fuel'))}</div>
           <div><span>Airport fees</span>{money(-expenses('airports'))}</div>
           <div><span>Handling</span>{money(-expenses('service'))}</div>

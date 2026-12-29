@@ -1,7 +1,7 @@
-import { airframes, codes, fareTypes, startingCash, tails, type Code } from '../data/network'
-import { Shift, departure, type Speed } from './shift'
+import { airframes, codes, dailyContract, fareTypes, shippers, startingCash, tails, type Code } from '../data/network'
+import { Shift, departure, type Job, type Role, type Speed } from './shift'
 import {
-  closeOfDay, dayLedger, earliest, interval, minute, opening, quote, timetable,
+  closeOfDay, dayLedger, earliest, interval, minute, opening, quote, repeatPlan, timetable,
   type Day, type Request, type Trip,
 } from './network'
 
@@ -12,6 +12,7 @@ export type Operations = Day & {
   finished: boolean
   first: Trip
   release: number
+  yesterday: readonly Request[]
   totalTrips: number
   totalPassengers: number
   bestDay: number | null
@@ -30,6 +31,7 @@ export class Airline {
   readonly shift: Shift
   private day = 1
   private openingCash = startingCash
+  private yesterday: Request[] = []
   private totalTrips = 0
   private totalPassengers = 0
   private bestDay: number | null = null
@@ -67,7 +69,7 @@ export class Airline {
       operating, release, ready: crew.done && !operating, finished, elapsed, trips, first: trips[0],
       speed: operating ? this.speed : crew.speed, paused: operating ? this.paused : crew.paused,
       ledger: dayLedger(trips, operating ? elapsed : -1, this.openingCash),
-      totalTrips: this.totalTrips, totalPassengers: this.totalPassengers, bestDay: this.bestDay,
+      yesterday: this.yesterday, totalTrips: this.totalTrips, totalPassengers: this.totalPassengers, bestDay: this.bestDay,
     }
   }
 
@@ -102,6 +104,27 @@ export class Airline {
     if (offer.error) return false
     this.bookings = [...this.bookings, offer.booking]
     this.nextNumber += 2
+    this.publish()
+    return true
+  }
+
+  fillCrewPlan() {
+    if (this.day < 2 || this.snapshot.operating || this.snapshot.ready) return
+    const checklist: [Role, Job][] = [
+      ['founder', 'checkIn'], ['pilot', 'inspection'], ['ramp', 'baggage'], ['ramp', 'fuel'], ['founder', 'boarding'],
+    ]
+    for (const [role, job] of checklist) {
+      const task = this.shift.getSnapshot().work[job]
+      if (!task.owner && !task.queuedBy && task.status !== 'done') this.shift.enqueue(role, job)
+    }
+  }
+
+  repeatYesterday() {
+    if (this.snapshot.operating || this.bookings.length > 1) return false
+    const { draft, count } = repeatPlan(this.snapshot, this.yesterday)
+    if (!count) return false
+    this.bookings = [...draft.bookings]
+    this.nextNumber = draft.nextNumber
     this.publish()
     return true
   }
@@ -156,6 +179,7 @@ export class Airline {
     this.totalPassengers += ledger.passengers
     this.totalTrips += ledger.completed
     this.bestDay = Math.max(this.bestDay ?? ledger.profit, ledger.profit)
+    this.yesterday = this.bookings.slice(1).map(({ tail, destination, start, fare }) => ({ tail, destination, start, fare }))
     this.day++
     this.bookings = [opening(first.destination)]
     this.nextNumber = 3
@@ -181,7 +205,7 @@ export class Airline {
   save() {
     return {
       version: 1, shift: this.shift.save(), day: this.day, openingCash: this.openingCash, totalTrips: this.totalTrips,
-      totalPassengers: this.totalPassengers, bestDay: this.bestDay, bookings: this.bookings.map(b => ({ ...b })),
+      yesterday: this.yesterday.map(r => ({ ...r })), totalPassengers: this.totalPassengers, bestDay: this.bestDay, bookings: this.bookings.map(b => ({ ...b })),
       nextNumber: this.nextNumber, releasedAt: this.releasedAt, time: this.time, speed: this.speed,
     }
   }
@@ -200,12 +224,25 @@ export class Airline {
       && released >= Math.max(departure, crew.getSnapshot().elapsed) && released % minute === 0
       && Number.isFinite(value.time) && value.time >= released)
     valid(Array.isArray(value.bookings) && value.bookings.length > 0 && value.bookings.length <= 40)
+    const yesterday = value.yesterday ?? []
+    valid(Array.isArray(yesterday) && yesterday.length <= 39)
+    for (const r of yesterday) {
+      valid(r && codes.includes(r.destination) && tails.includes(r.tail) && fareTypes.includes(r.fare) && !r.contract)
+      valid(Number.isSafeInteger(r.start) && r.start % interval === 0 && r.start >= earliest && r.start < closeOfDay)
+    }
+    let assigned = false
     let previous = -1
     for (const b of value.bookings) {
       valid(b && Number.isSafeInteger(b.number) && b.number > previous && b.number < value.nextNumber && b.number % 2 === 1)
       valid(codes.includes(b.destination) && tails.includes(b.tail) && fareTypes.includes(b.fare))
       valid([b.out, b.back].every(n => Number.isInteger(n) && n >= 0 && n <= airframes[b.tail].seats))
       valid(Number.isSafeInteger(b.start) && b.start % interval === 0 && b.start <= closeOfDay)
+      if (b.contract !== undefined) {
+        valid(!assigned && b.number !== 1 && b.contract === dailyContract(value.day))
+        const offer = shippers[b.contract]
+        valid(offer.destination === b.destination && b.out + offer.crates <= airframes[b.tail].seats)
+        assigned = true
+      }
       if (previous === -1) {
         valid(b.number === 1 && b.start === departure && b.tail === 'HK-001' && b.fare === 'standard'
           && (b.out === 6 || (released !== null && b.out === 9)) && b.back === 7)
@@ -213,6 +250,7 @@ export class Airline {
       previous = b.number
     }
     const game = new Airline(crew)
+    game.yesterday = yesterday.map(r => ({ ...r }))
     game.day = value.day
     game.openingCash = value.openingCash
     game.totalTrips = value.totalTrips

@@ -1,4 +1,4 @@
-import { airframes, cities, fares, overhead, tails, type Tail, type Fare, type Code } from '../data/network'
+import { airframes, cities, dailyContract, fares, overhead, shippers, tails, type Contract, type Tail, type Fare, type Code } from '../data/network'
 import { clockText, departure } from './shift'
 
 // Slot times are simulation seconds after 06:00 at AXM. A booking always
@@ -19,8 +19,9 @@ export type Booking = {
   fare: Fare
   out: number
   back: number
+  contract?: Contract
 }
-export type Request = Pick<Booking, 'tail' | 'destination' | 'start' | 'fare'>
+export type Request = Pick<Booking, 'tail' | 'destination' | 'start' | 'fare' | 'contract'>
 export type Trip = Booking & {
   depart: number
   arrive: number
@@ -30,6 +31,7 @@ export type Trip = Booking & {
   delay: number
   price: number
   revenue: number
+  delivery: number
   fuel: number
   airports: number
   service: number
@@ -59,14 +61,16 @@ export function tripDetails(booking: Booking, depart: number): Trip {
   const land = inbound + duration
   const free = land + turn
   const price = Math.round(city.fare * fares[fare].factor)
-  const revenue = (out + back) * price
+  const freight = booking.contract && shippers[booking.contract]
+  const delivery = freight && arrive <= freight.deadline * minute ? freight.payment : 0
+  const revenue = (out + back) * price + delivery
   const fuel = 2 * duration / minute * type.fuel
   const airports = city.fee + 65
   const service = type.service * (out + back)
   const delay = Math.round((depart - start) / minute)
   const penalty = Math.max(0, delay - 10) * 3
   const cost = fuel + airports + service + penalty
-  return { ...booking, depart, arrive, inbound, land, free, price, revenue, fuel, airports, service, delay, penalty, cost, profit: revenue - cost }
+  return { ...booking, depart, arrive, inbound, land, free, price, revenue, delivery, fuel, airports, service, delay, penalty, cost, profit: revenue - cost }
 }
 
 // Propagate the founder's actual release time through each aircraft's day.
@@ -134,8 +138,10 @@ export type Day = {
 }
 
 export function quote(day: Day, request: Request) {
-  const { tail, start } = request
+  const { tail, start, contract } = request
+  const shipper = contract && shippers[contract]
   const seats = loads(day.day, request, day.bookings)
+  if (shipper) seats.out = Math.min(seats.out, airframes[tail].seats - shipper.crates)
   const booking = { ...request, ...seats, number: day.nextNumber }
   const trip = tripDetails(booking, start)
   const conflict = day.trips.find(t => t.tail === tail && t.depart < trip.free && t.free > start)
@@ -146,7 +152,10 @@ export function quote(day: Day, request: Request) {
     : start < day.trips[0].depart ? 'AF001 needs to depart first.'
     : trip.free > closeOfDay ? 'Finish the home turnaround by 20:00.'
     : conflict ? tail + ' is booked on ' + flightNumber(conflict.number) + ' from ' + clockText(conflict.depart) + ' to ' + clockText(conflict.free) + '.'
-    : !seats.out && !seats.back ? 'No more demand at this fare today.'
+    : contract && (contract !== dailyContract(day.day) || shipper?.destination !== request.destination) ? 'This shipment needs a different route.'
+    : contract && day.bookings.some(b => b.contract) ? 'Shipment already assigned.'
+    : shipper && !trip.delivery ? 'Deliver by ' + clockText(shipper.deadline * minute) + ' to earn the fee.'
+    : !contract && !seats.out && !seats.back ? 'No more demand at this fare today.'
     : lease > 0 && day.ledger.cash < lease ? 'Not enough cash for the day lease.'
     : null
   return { booking, trip, lease, error, net: trip.profit - lease }
@@ -170,5 +179,29 @@ export function flightStatus(trip: Trip, time: number) {
     case 'inbound': return 'To AXM · ETA ' + clockText(trip.land)
     case 'servicing': return 'At AXM · Ready ' + clockText(trip.free)
     case 'complete': return 'Back at AXM'
+  }
+}
+
+// Rebuild yesterday's passenger services in booking order. Daily contracts
+// expire, seat counts change, and a previously profitable lease may lose money.
+export function repeatPlan(day: Day, previous: readonly Request[]) {
+  const draft = { ...day }
+  const skipped: Request[] = []
+  for (const request of previous) {
+    const offer = quote(draft, request)
+    if (offer.error) {
+      skipped.push(request)
+      continue
+    }
+    draft.nextNumber += 2
+    draft.bookings = [...draft.bookings, offer.booking]
+    draft.trips = timetable(draft.bookings, day.trips[0].depart)
+    draft.ledger = dayLedger(draft.trips, -1, draft.openingCash)
+  }
+  return {
+    draft, skipped,
+    count: draft.bookings.length - day.bookings.length,
+    leases: draft.ledger.leases - day.ledger.leases,
+    net: draft.ledger.projected - day.ledger.projected,
   }
 }

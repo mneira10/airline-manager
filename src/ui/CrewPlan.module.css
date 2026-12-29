@@ -266,3 +266,13 @@
   .lane { padding: 6px 0 }
   .role { line-height: 1.05 }
 }
+.plan .fill {
+  width: 100%;
+  background: #9be3bd;
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
+  padding: 8px;
+  text-align: center;
+  grid-column: 1 / -1;
+}
+.plan .fill:hover { background: #b8f6d5 }

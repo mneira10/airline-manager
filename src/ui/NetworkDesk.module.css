@@ -280,3 +280,46 @@
   .tabs > button { min-height: 33px }
   .desk { max-height: calc(100% - 8px) }
 }
+
+.desk .shipment, .repeat, .page .notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 10px;
+  color: var(--ink);
+  background: #f8e0ae;
+  border: 2px dashed #a97642;
+  border-radius: 4px;
+}
+.page .notice { display: block; margin-bottom: 12px }
+.page .notice p { margin-top: 4px }
+.repeat { justify-content: space-between; border-style: solid; background: #ffebb9 }
+.repeat button { flex-shrink: 0 }
+.desk .shipment:hover { background: #ffe49b }
+.desk .shipment[aria-pressed=true] { background: #cff1d6; border-color: #358073; border-style: solid }
+.shipment svg { flex-shrink: 0 }
+.shipment strong { display: block; font: var(--pixel); font-size: 16px }
+.shipment small { font-size: 11px; margin-top: 2px }
+.shipment b { flex-shrink: 0; color: #165c53; margin-left: auto }
+@media (max-width: 480px) {
+  .desk .shipment { padding: 7px; gap: 6px }
+  .shipment svg { width: 27px }
+  .shipment b { font-size: 11px; max-width: 59px; flex-shrink: 1 }
+  .repeat { flex-wrap: wrap }
+}
+
+/* Keep the map, flight quote and primary action together on a laptop. */
+@media (min-width: 781px) and (max-height: 800px) {
+  .desk { max-height: calc(100% - 20px) }
+  .head { padding-block: 7px }
+  .tabs > button { min-height: 40px }
+  .atlas { padding-block: 10px }
+  .mode { padding-top: 12px }
+  .ticket { padding-block: 12px }
+  .inputs, .ticket .breakdown, .ticket .shipment, .ticket .action, .legs { margin-top: 9px }
+  .ticket .notice { margin-block: 9px }
+  .ticket .breakdown { padding-top: 6px }
+  .ticket .breakdown > div:not(.total) { padding-block: 2px }
+}

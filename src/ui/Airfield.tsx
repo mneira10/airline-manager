@@ -240,7 +240,7 @@ export function Airfield({ company }: { company: Company }) {
 
         {panel?.type === 'desk' ? <NetworkDesk company={company} warning={warning} day={day} initial={panel.tab}
           controls={controls} close={closePanel} crew={() => setPanel(ready ? { type: 'result' } : { type: 'plan' })} />
-          : planning ? <CrewPlan destination={destination} portraits={field.portraits} state={state} shift={shift}
+          : planning ? <CrewPlan fill={day.day > 1 ? () => airline.fillCrewPlan() : undefined} destination={destination} portraits={field.portraits} state={state} shift={shift}
           selectedRole={panel.role} selectedJob={panel.job} focusRole={focusRole}
           restart={() => setPanel({ ...panel, type: 'restart' })} close={closePanel} />
           : panel && <ShiftResult airline={airline} day={day} close={closePanel} dismiss={() => setPanel(null)} />}

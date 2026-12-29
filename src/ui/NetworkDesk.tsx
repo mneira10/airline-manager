@@ -11,9 +11,8 @@ import styles from './NetworkDesk.module.css'
 const tabs = ['Routes', 'Schedule', 'Accounts'] as const
 export type Tab = typeof tabs[number]
 export type DeskActions = {
-  plan: (tail?: Tail, destination?: Code) => void
+  plan: (tail?: Tail, destination?: Code, shipment?: boolean) => void
   crew: () => void
-  show: (tab: Tab) => void
 }
 
 export function NetworkDesk({ company, warning, day, initial, controls, close, crew }: {
@@ -27,15 +26,16 @@ export function NetworkDesk({ company, warning, day, initial, controls, close, c
 }) {
   const { airline } = company
   const [tab, show] = useState(initial)
-  const [draft, setDraft] = useState({ tail: 'HK-001' as Tail, destination: day.first.destination, first: !day.operating })
+  const [draft, setDraft] = useState({ tail: 'HK-001' as Tail, destination: day.first.destination, first: !day.operating, shipment: false })
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [highlight, setHighlight] = useState<number>()
-  function plan(tail: Tail = 'HK-001', destination = day.first.destination) {
-    setDraft({ tail, destination, first: false })
+  function plan(tail: Tail = 'HK-001', destination = day.first.destination, shipment = false) {
+    setDraft({ tail, destination, first: false, shipment })
     show('Routes')
   }
   function booked(number: number) {
+    setDraft({ tail: 'HK-001', destination: airline.getSnapshot().first.destination, first: !day.operating, shipment: false })
     setHighlight(number)
     show('Schedule')
   }

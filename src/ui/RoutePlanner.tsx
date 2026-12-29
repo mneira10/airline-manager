@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import {
-  airframes, cities, fares, fareTypes, money, signed, tails, type Code, type Fare, type Tail,
+  airframes, cities, dailyContract, fares, fareTypes, money, shippers, signed, tails, type Code, type Fare, type Tail,
 } from '../data/network'
 import type { Airline, Operations } from '../simulation/airline'
 import {
   closeOfDay, earliest, firstSlot, flightNumber, flightStatus, interval, minute, opening, phase, quote, timetable,
 } from '../simulation/network'
 import { clockText } from '../simulation/shift'
+import { Shipment } from './Shipment'
 import { RouteMap } from './RouteMap'
 import styles from './NetworkDesk.module.css'
 
@@ -28,7 +29,7 @@ function Plane({ tail }: { tail: Tail }) {
 export function RoutePlanner({ day, airline, draft, booked, crew }: {
   day: Operations
   airline: Airline
-  draft: { tail: Tail; destination: Code; first: boolean }
+  draft: { tail: Tail; destination: Code; first: boolean; shipment: boolean }
   booked: (number: number) => void
   crew: () => void
 }) {
@@ -36,9 +37,15 @@ export function RoutePlanner({ day, airline, draft, booked, crew }: {
   const [destination, setDestination] = useState(draft.destination)
   const [tail, setTail] = useState(draft.tail)
   const [fare, setFare] = useState<Fare>('standard')
+  const [shipment, setShipment] = useState(draft.shipment)
   const [slot, setSlot] = useState<number | null>(null)
   const suggested = firstSlot(tail, destination, day.trips, day.elapsed)
-  const request = { tail, destination, start: slot ?? suggested, fare }
+  const special = dailyContract(day.day)
+  const shipper = shippers[special]
+  const available = !day.bookings.some(b => b.contract) && day.elapsed < shipper.deadline * minute
+  const canDeliver = available && !first && destination === shipper.destination
+  const contract = canDeliver && shipment ? special : undefined
+  const request = { tail, destination, start: slot ?? suggested, fare, contract }
   const offer = quote(day, request)
   const preview = timetable([opening(destination), ...day.bookings.slice(1)], day.release)
   const shifted = preview.slice(1).filter((t, i) => t.depart > day.trips[i + 1].depart)
@@ -65,7 +72,10 @@ export function RoutePlanner({ day, airline, draft, booked, crew }: {
   return <div className={styles.planner}>
     <div className={styles.atlas}>
       <div className={styles.chart}>
-        <RouteMap selected={destination} onSelect={setDestination} flights={flights} />
+        <RouteMap selected={destination} onSelect={code => {
+          if (code !== destination) setShipment(false)
+          setDestination(code)
+        }} flights={flights} />
       </div>
       <div className={styles.caption}><span>ARMENIA · AXM</span><span>{flights.length ? flights.length + ' airborne' : 'Pick a city on the map'}</span></div>
       <div className={styles.planes} role="group" aria-label="Select aircraft">
@@ -86,7 +96,7 @@ export function RoutePlanner({ day, airline, draft, booked, crew }: {
     </div>
     <div className={styles.paper}>
       {!day.operating && <div className={styles.mode}>
-        <button aria-pressed={first} onClick={() => { setFirst(true); choosePlane('HK-001'); setDestination(day.first.destination) }}>AF001 · 08:00</button>
+        <button aria-pressed={first} onClick={() => { setFirst(true); setShipment(false); choosePlane('HK-001'); setDestination(day.first.destination) }}>AF001 · 08:00</button>
         <button aria-pressed={!first} onClick={() => setFirst(false)}>+ New trip</button>
       </div>}
       <div className={styles.ticket}>
@@ -110,22 +120,31 @@ export function RoutePlanner({ day, airline, draft, booked, crew }: {
               </select>
             </label>
           </div>}
+        {canDeliver && <Shipment day={day.day} active={shipment} choose={() => setShipment(!shipment)} />}
         <div className={styles.legs}>
           <div><span>AXM → {destination}</span><strong>{clockText(trip.depart)} – {clockText(trip.arrive)}</strong><span>{trip.out} pax</span></div>
           <div><span>{destination} → AXM</span><strong>{clockText(trip.inbound)} – {clockText(trip.land)}</strong><span>{trip.back} pax</span></div>
         </div>
         <p>30 min each stop · Free at {clockText(trip.free)}</p>
         <div className={styles.breakdown}>
-          <div><span>{trip.out + trip.back} tickets × {money(trip.price)}</span>{money(trip.revenue)}</div>
+          <div><span>{trip.out + trip.back} tickets × {money(trip.price)}</span>{money(trip.revenue - trip.delivery)}</div>
+          {!!contract && <div><span>Delivery fee</span>{money(trip.delivery)}</div>}
           <div><span>Fuel, fees &amp; handling</span>{money(trip.penalty - trip.cost)}</div>
           {!!trip.penalty && <div><span>Delay costs</span>{money(-trip.penalty)}</div>}
           {!first && !!offer.lease && <div><span>Day lease · crew included</span>{money(-offer.lease)}</div>}
           <div className={styles.total}><span>Trip profit</span><strong data-loss={net < 0}>{signed(net)}</strong></div>
         </div>
         {first ? <>
+          {shifted.some(t => t.contract && !t.delivery) && <p className={styles.alert}>This change misses the delivery deadline.</p>}
           {!!shifted.length && <p className={styles.alert}>{shifted.map(t => flightNumber(t.number) + ' moves to ' + clockText(t.depart)).join(' · ')}</p>}
           {current ? <button className={styles.action} onClick={crew}>{day.ready ? 'Dispatch AF001' : 'Open crew plan'} ▸</button>
             : <button className={styles.action} onClick={() => { if (airline.changeOpening(destination)) booked(1) }}>Set AF001 to {city.name}</button>}
+          {available && <Shipment day={day.day} choose={() => {
+            setFirst(false)
+            setDestination(shipper.destination)
+            setShipment(true)
+            setSlot(null)
+          }} />}
         </> : <>
           {offer.error && <p className={styles.alert} role="alert">{offer.error}</p>}
           <button className={styles.action} disabled={!!offer.error} onClick={() => { if (airline.book(request)) booked(trip.number) }}>

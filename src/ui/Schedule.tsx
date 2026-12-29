@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { airframes, cities, money, signed, tails } from '../data/network'
+import { airframes, cities, dailyContract, money, shippers, signed, tails } from '../data/network'
 import type { Airline, Operations } from '../simulation/airline'
-import { closeOfDay, flightNumber, flightStatus, phase, type Trip } from '../simulation/network'
+import { closeOfDay, flightNumber, flightStatus, minute, phase, repeatPlan, type Trip } from '../simulation/network'
 import { clockText } from '../simulation/shift'
 import type { DeskActions } from './NetworkDesk'
+import { Shipment } from './Shipment'
 import styles from './NetworkDesk.module.css'
 
 function Timeline({ day }: { day: Operations }) {
@@ -22,7 +23,7 @@ function Timeline({ day }: { day: Operations }) {
           {!list.length && <small>Available to lease</small>}
           {list.map(t => <div key={t.number} style={{ left: scaled(t.depart), width: scaled(t.free - t.depart) }}
             title={flightNumber(t.number) + ' · ' + clockText(t.depart) + '–' + clockText(t.free)}>
-            <div style={{ width: scaledTurn(t) }} /><div style={{ width: scaledTurn(t), right: "50%" }} />
+            <div style={{ width: scaledTurn(t) }} /><div style={{ width: scaledTurn(t), right: '50%' }} />
             <b>{t.destination}</b>
           </div>)}
           <em style={{ left: scaled(day.elapsed) }} />
@@ -43,6 +44,8 @@ export function Schedule({ day, airline, plan, highlight, crew }: {
   highlight?: number
 } & Pick<DeskActions, 'plan' | 'crew'>) {
   const [cancel, confirm] = useState<number>()
+  const special = shippers[dailyContract(day.day)]
+  const repeat = day.yesterday.length && !day.operating && day.trips.length === 1 ? repeatPlan(day, day.yesterday) : null
   const now = day.operating ? day.elapsed : -1
   const list = [...day.trips].sort((a, b) => a.depart - b.depart || a.number - b.number)
   return <div className={styles.page}>
@@ -53,6 +56,17 @@ export function Schedule({ day, airline, plan, highlight, crew }: {
       <button className={styles.action} onClick={() => plan()}>+ Round trip</button>
     </div>
     <Timeline day={day} />
+    {repeat && <section className={styles.repeat}>
+      <div>
+        <h4>Yesterday’s schedule</h4>
+        <p>{repeat.count} extra trips fit today · {money(repeat.leases)} in leases · {signed(repeat.net)} after costs</p>
+        <p>{repeat.draft.trips.slice(1).map(t => t.destination + ' ' + clockText(t.start)).join(' · ')}</p>
+        {!!repeat.skipped.length && <p>Skipped {repeat.skipped.map(r => r.destination + ' ' + clockText(r.start)).join(', ')}. Check times and demand.</p>}
+      </div>
+      <button disabled={!repeat.count} className={styles.sub} onClick={() => airline.repeatYesterday()}>Repeat trips</button>
+    </section>}
+    {!day.bookings.some(b => b.contract) && day.elapsed < special.deadline * minute &&
+      <Shipment day={day.day} choose={() => plan('HK-001', special.destination, true)} />}
     <div className={styles.manifest}>
       {list.map(t => {
         const state = phase(t, now)
@@ -62,6 +76,7 @@ export function Schedule({ day, airline, plan, highlight, crew }: {
             <small>{flightNumber(t.number)} / {flightNumber(t.number + 1)} · {t.tail}</small>
             <h4>{cities[t.destination].name}</h4>
             <small>{t.out} out · {t.back} back</small>
+            {t.contract && <small className={!t.delivery ? styles.late : ''}>{shippers[t.contract].name} · {t.delivery ? money(t.delivery) : 'Missed deadline'}</small>}
           </div>
           <div>
             <span>AXM → {t.destination} &nbsp;{clockText(t.depart)}–{clockText(t.arrive)}</span>
