@@ -1,7 +1,10 @@
 # Airline Manager
 
-A browser-based airline management game in development. The name is provisional.
-This repository currently contains the public landing page.
+A browser-based airline management game in development. **Airline Founder** is
+the working title. The public landing page still uses Airline Manager.
+
+Read the [game design document](docs/game-design.md) for the first playable,
+the pixel art reference, and the longer-term vision.
 
 ## Local preview
 
